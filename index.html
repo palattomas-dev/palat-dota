@@ -221,7 +221,7 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
     </div>
     <div>
       <div class="header-title">Dota 2 Match Analyzer</div>
-      <div class="header-sub">OPENDOTA EDGE ENGINE · v0.14</div>
+      <div class="header-sub">OPENDOTA EDGE ENGINE · v0.16</div>
     </div>
     <div class="lang-toggle">
       <button class="lang-btn active" id="btn-lang-cs" onclick="setLang('cs')">CS</button>
@@ -360,7 +360,7 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
   <div class="data-quality" data-i18n="data-quality-text">
     Data: <a href="https://www.opendota.com" target="_blank">OpenDota API</a> (community-maintained, free tier).
   </div>
-  <div class="footer-version">DOTA 2 MATCH ANALYZER · v0.13 · SISTER TOOL TO CS2 TRADER DASHBOARD</div>
+  <div class="footer-version">DOTA 2 MATCH ANALYZER · v0.16 · SISTER TOOL TO CS2 TRADER DASHBOARD</div>
 </div>
 
 <script>
@@ -390,6 +390,8 @@ const TRANSLATIONS = {
     'btn-model-clear': 'Odebrat model',
     'model-none':      'Model hráčů není načten, používá se rating týmu z OpenDota.',
     'model-loaded':    'Model hráčů načten: {np} hráčů, {nt} týmů, data do {asof}.',
+    'model-auto':      '(automaticky z {src})',
+    'model-src-local': 'tohoto webu',
     'model-stale':     ' Data jsou stará {d} dní, spusť backtest znovu.',
     'model-bad':       '⚠ Soubor není platný player_ratings.json.',
     'model-nolineups': ' ⚠ Soubor nemá sestavy týmů, rychlý režim nefunguje. Spusť python backtest.py (verze v3.2) a nahraj nový soubor.',
@@ -457,6 +459,13 @@ const TRANSLATIONS = {
     'flag-stale':      'neaktivní: {team} (>{d} dní)',
     'flag-lineup':     'mimo soupisku: {team} ({n} hráč/i v posledním zápase)',
     'flag-gap':        'velký rozdíl s trhem ({d} p.b.), nejspíš chybí informace',
+    'flag-lowtier':    'malá liga: tip až od EV {ev} %',
+    'pick-lowtier':    'edge pod prahem pro malou ligu',
+    'tier-premium':    'liga: premium',
+    'tier-pro':        'liga: profesionální',
+    'tier-low':        'liga: malá / neoficiální',
+    'move-since':      'od {d}:',
+    'hist-close-auto': 'auto z vložení {d}',
     'flag-thin':       'málo map v datech: {team} ({n})',
     'flag-newpl':      'noví hráči: {team} (ø {n} map)',
     'pick-unreliable': 'edge, ale málo dat (viz Kvalita dat)',
@@ -529,7 +538,7 @@ const TRANSLATIONS = {
     'hist-filter-lbl': 'Statistiky pro',
     'hist-filter-all': 'všechny uložené',
     'hist-filter-picks': 'jen tipy s edge',
-    'hist-hint':       'CLV = vzatý kurz × pravděpodobnost z uzavíracího kurzu bez marže − 1. Kladné CLV znamená, že jsi porazil uzavírací kurz. Uzavírací kurz zapiš těsně před začátkem zápasu. Strana = ta, kterou model při uložení preferoval (vyšší EV). ROI i log loss počítají jen vyhodnocené zápasy.',
+    'hist-hint':       'CLV = vzatý kurz × pravděpodobnost z uzavíracího kurzu bez marže − 1. Kladné CLV znamená, že jsi porazil uzavírací kurz. Uzavírací kurz zapiš těsně před začátkem zápasu. Strana = ta, kterou model při uložení preferoval (vyšší EV). ROI i log loss počítají jen vyhodnocené zápasy. Uzavírací kurz se doplní sám z posledního vložení kurzů před zápasem (nejlépe od bookmakera, u kterého jsi sázel); ruční zápis má přednost.',
     'hist-side':       'Strana modelu: <b>{team}</b> @ {o} · EV {ev}',
     'hist-pick':       'TIP',
     'hist-close-line': 'Uzávěr {o} (fair {f}, marže {m}%)',
@@ -561,6 +570,8 @@ const TRANSLATIONS = {
     'btn-model-clear': 'Remove model',
     'model-none':      'No player model loaded, using the OpenDota team rating.',
     'model-loaded':    'Player model loaded: {np} players, {nt} teams, data up to {asof}.',
+    'model-auto':      '(loaded automatically from {src})',
+    'model-src-local': 'this site',
     'model-stale':     ' Data is {d} days old, rerun the backtest.',
     'model-bad':       '⚠ Not a valid player_ratings.json file.',
     'model-nolineups': ' ⚠ The file has no team lineups, fast mode will not work. Run python backtest.py (v3.2) and load the new file.',
@@ -628,6 +639,13 @@ const TRANSLATIONS = {
     'flag-stale':      'inactive: {team} (>{d} days)',
     'flag-lineup':     'off roster: {team} ({n} player(s) in the last match)',
     'flag-gap':        'big gap to the market ({d} pp), probably missing information',
+    'flag-lowtier':    'small league: pick only from EV {ev} %',
+    'pick-lowtier':    'edge below the small-league threshold',
+    'tier-premium':    'league: premium',
+    'tier-pro':        'league: professional',
+    'tier-low':        'league: small / unofficial',
+    'move-since':      'since {d}:',
+    'hist-close-auto': 'auto from paste {d}',
     'flag-thin':       'few maps in data: {team} ({n})',
     'flag-newpl':      'new players: {team} (avg {n} maps)',
     'pick-unreliable': 'edge, but too little data (see Data quality)',
@@ -700,7 +718,7 @@ const TRANSLATIONS = {
     'hist-filter-lbl': 'Stats for',
     'hist-filter-all': 'all saved',
     'hist-filter-picks': 'edge picks only',
-    'hist-hint':       'CLV = odds taken × no-vig probability from the closing odds − 1. Positive CLV means you beat the closing line. Record the closing odds right before the match starts. Side = the one the model preferred when saved (higher EV). ROI and log loss only use resolved matches.',
+    'hist-hint':       'CLV = odds taken × no-vig probability from the closing odds − 1. Positive CLV means you beat the closing line. Record the closing odds right before the match starts. Side = the one the model preferred when saved (higher EV). ROI and log loss only use resolved matches. Closing odds are filled automatically from the last odds paste before the match (preferably from the bookmaker you bet with); a manual entry takes precedence.',
     'hist-side':       'Model side: <b>{team}</b> @ {o} · EV {ev}',
     'hist-pick':       'PICK',
     'hist-close-line': 'Close {o} (fair {f}, margin {m}%)',
@@ -763,6 +781,7 @@ const FORM_ATTENUATION = 0.5;
 const STALE_DAYS = 45;
 const MIN_TEAM_GAMES = 20;     // fewer maps in the data -> rating not settled, no pick
 const MIN_PLAYER_GAMES = 15;
+const LOW_TIER_EV = 0.10;     // small/unofficial leagues: model is weaker there (backtest ~57 % vs 62 %), stricter pick threshold
 const MAX_MARKET_GAP = 0.15;  // model vs no-vig market on the series; bigger gap -> no pick, check manually   // average maps per player in the backtest data
 
 /**
@@ -1337,6 +1356,52 @@ function pOverKd(q, mean, sd, line) {
   const span = q[hi] - q[lo];
   return 1 - (lo + (span > 0 ? (x - q[lo]) / span : 0)) / n;
 }
+/** Key of a match independent of home/away order and spelling noise. */
+function snapKey(a, b) {
+  const k = x => coreName(x) || normName(x);
+  return [k(a), k(b)].sort().join('|');
+}
+
+/** League level of a match = the lower of the two teams' typical tiers from the backtest export. */
+const TIER_RANK = { premium: 3, professional: 2, excluded: 1, amateur: 1, none: 1 };
+function matchTier(model, idA, idB) {
+  if (!model || !model.tier) return null;
+  const ta = model.tier[idA], tb = model.tier[idB];
+  if (!ta && !tb) return null;
+  const ra = TIER_RANK[ta] ?? 1, rb = TIER_RANK[tb] ?? 1;
+  return ra <= rb ? (ta || 'none') : (tb || 'none');
+}
+
+/** Add a pre-match price snapshot (oriented to the stored team order). Returns {entry, prev}. */
+function addSnapshot(store, row, ts) {
+  const key = snapKey(row.a, row.b);
+  const k = x => coreName(x) || normName(x);
+  let e = store[key];
+  if (!e) e = store[key] = { a: row.a, b: row.b, hist: [] };
+  const same = k(row.a) === k(e.a);
+  const flip = o => same ? o : { ...o, a: o.b, b: o.a };
+  const snap = { ts, a: same ? row.oddsA : row.oddsB, b: same ? row.oddsB : row.oddsA,
+                 books: (row.books || []).map(x => flip({ name: x.name, a: x.a, b: x.b })) };
+  const last = e.hist[e.hist.length - 1];
+  const prev = last ? flip(last) : null;
+  const changed = !last || last.a !== snap.a || last.b !== snap.b || JSON.stringify(last.books) !== JSON.stringify(snap.books);
+  if (changed || ts - last.ts > 3600e3) { e.hist.push(snap); if (e.hist.length > 30) e.hist.shift(); }
+  return { entry: e, prev: prev && prev.ts < ts ? prev : null, first: flip(e.hist[0]) };
+}
+
+/** Closing prices for a saved tip from the latest snapshot after it was saved (bookmaker of the bet if present). */
+function autoClose(rec, store) {
+  const e = store[snapKey(rec.teamAName, rec.teamBName)];
+  if (!e || !e.hist.length) return null;
+  const last = e.hist[e.hist.length - 1];
+  if (last.ts <= rec.timestamp) return null;
+  const k = x => coreName(x) || normName(x);
+  const same = k(rec.teamAName) === k(e.a);
+  const bk = rec.book && last.books.find(x => x.name === rec.book);
+  const pa = bk ? bk.a : last.a, pb = bk ? bk.b : last.b;
+  if (!pa || !pb) return null;
+  return { a: same ? pa : pb, b: same ? pb : pa, ts: last.ts, book: bk ? rec.book : null };
+}
 // ==PURE-END==
 
 // ═══════════════════════════════════════════════════════════════════
@@ -1601,7 +1666,29 @@ function renderModelStatus() {
   el.textContent = tf('model-loaded', { np: Object.keys(PLAYER_MODEL.players).length, nt: Object.keys(PLAYER_MODEL.teams).length, asof: PLAYER_MODEL.asof })
     + (days > 14 ? tf('model-stale', { d: days }) : '')
     + (PLAYER_MODEL.names ? '' : t('model-nonames'))
-    + (PLAYER_MODEL.lineups ? '' : t('model-nolineups'));
+    + (PLAYER_MODEL.lineups ? '' : t('model-nolineups'))
+    + (PLAYER_MODEL._src ? ' ' + tf('model-auto', { src: PLAYER_MODEL._src }) : '');
+}
+
+// The model (player_ratings.json) is published next to the tool by the daily update (git push -> Cloudflare deploy).
+// It is loaded automatically on start; a newer file always wins over the copy stored in the browser.
+const MODEL_URLS = ['./player_ratings.json'];
+async function autoLoadModel() {
+  for (const url of MODEL_URLS) {
+    try {
+      const res = await fetch(url + '?t=' + Math.floor(Date.now() / 600000), { cache: 'no-store' });
+      if (!res.ok) continue;
+      const obj = await res.json();
+      if (!obj || typeof obj.players !== 'object' || !obj.asof) continue;
+      if (!PLAYER_MODEL || String(obj.asof) >= String(PLAYER_MODEL.asof)) {
+        obj._src = url.startsWith('http') ? new URL(url).host : t('model-src-local');
+        PLAYER_MODEL = obj;
+        try { localStorage.setItem(MODEL_KEY, JSON.stringify(obj)); } catch {}
+        renderModelStatus();
+      }
+      return;
+    } catch (e) { /* file:// or offline: keep the stored model */ }
+  }
 }
 
 async function loadModelFile(input) {
@@ -1610,6 +1697,7 @@ async function loadModelFile(input) {
   try {
     const obj = JSON.parse(await f.text());
     if (!obj || typeof obj.players !== 'object' || typeof obj.teams !== 'object' || !obj.scale) throw new Error('bad');
+    delete obj._src;
     PLAYER_MODEL = obj;
     try { localStorage.setItem(MODEL_KEY, JSON.stringify(obj)); } catch {}
     renderModelStatus();
@@ -1646,6 +1734,33 @@ function clearTeamCache() {
   setStatusEl('status-odds', t('cache-cleared'), 'ok');
 }
 
+const SNAP_KEY = 'dota_odds_snap_v1';
+function loadSnaps() { try { return JSON.parse(localStorage.getItem(SNAP_KEY) || '{}'); } catch { return {}; } }
+function saveSnaps(st) {
+  const cutoff = Date.now() - 14 * 86400e3;            // keep two weeks
+  Object.keys(st).forEach(k => { if (!st[k].hist.length || st[k].hist[st[k].hist.length - 1].ts < cutoff) delete st[k]; });
+  try { localStorage.setItem(SNAP_KEY, JSON.stringify(st)); } catch {}
+}
+
+/** Store a price snapshot of every pre-match row and fill closing odds of saved tips automatically. */
+function recordSnapshots() {
+  const st = loadSnaps(), now = Date.now();
+  rows.forEach(r => {
+    if (r.live || !r.oddsA || !r.oddsB) return;
+    const res = addSnapshot(st, r, now);
+    r.snapPrev = res.prev; r.snapFirst = res.first;
+  });
+  saveSnaps(st);
+  const hist = loadHistory();
+  let changed = false;
+  hist.forEach(rec => {
+    if (rec.live || rec.closeManual || !rec.odds) return;
+    const c = autoClose(rec, st);
+    if (c && (!rec.close || rec.closeAuto !== c.ts)) { rec.close = { a: c.a, b: c.b }; rec.closeAuto = c.ts; rec.closeBook = c.book; changed = true; }
+  });
+  if (changed) saveHistoryArr(hist);
+}
+
 async function runOddsAnalysis() {
   const text = document.getElementById('odds-input').value;
   try { localStorage.setItem(ODDS_KEY, text); } catch {}
@@ -1654,6 +1769,7 @@ async function runOddsAnalysis() {
 
   _odDown = false; _netFails = 0;
   rows = parsed.map(m => ({ ...m, status: 'wait', res: null, flags: [], saved: false, showFix: false, idA: null, idB: null, overrideA: null, overrideB: null }));
+  recordSnapshots();
   renderTable();
   const btn = document.getElementById('btn-odds');
   btn.disabled = true;
@@ -1667,7 +1783,7 @@ async function runOddsAnalysis() {
       await analyzeRow(rows[i]);
     }
     const thr = getMinEv();
-    const v = rows.filter(r => r.reliable !== false && rowEdge(r)?.bestEv >= thr).length;
+    const v = rows.filter(r => r.reliable !== false && rowEdge(r)?.bestEv >= rowThr(r)).length;
     setStatusEl('status-odds', tf('status-finished', { ev: (thr * 100).toFixed(1).replace(/\.0$/, ''), v }), 'ok');
   } catch (err) {
     console.error(err);
@@ -1734,6 +1850,9 @@ async function analyzeRow(row) {
     if (e0 && Math.abs(res.ps - e0.nvA) > MAX_MARKET_GAP) {
       flags.push({ k: 'flag-gap', v: { d: Math.round(Math.abs(res.ps - e0.nvA) * 100) }, bad: true });
     }
+    row.tier = matchTier(PLAYER_MODEL, row.idA, row.idB);
+    row.lowTier = !!row.tier && (TIER_RANK[row.tier] ?? 1) < 2;
+    if (row.lowTier) flags.push({ k: 'flag-lowtier', v: { ev: Math.round(LOW_TIER_EV * 100) } });
     row.reliable = !flags.some(f => f.bad);
     row.status = 'done';
   } catch (err) {
@@ -1742,6 +1861,8 @@ async function analyzeRow(row) {
   }
   renderTable();
 }
+
+function rowThr(r) { return r.lowTier ? Math.max(getMinEv(), LOW_TIER_EV) : getMinEv(); }
 
 function getMinEv() {
   const v = parseFloat(document.getElementById('min-ev').value);
@@ -1755,6 +1876,15 @@ function rowEdge(r) {
 
 const pct = x => (x * 100).toFixed(1) + '%';
 const evFmt = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%';
+
+/** Price movement since the previous paste of the same match (best price per side). */
+function moveHtml(r) {
+  const p = r.snapPrev;
+  if (!p || !p.a || !p.b) return '';
+  const d = new Date(p.ts).toLocaleString(_lang === 'en' ? 'en-GB' : 'cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const arrow = (o, n) => o === n ? n.toFixed(2) : `${o.toFixed(2)}→<span class="${n > o ? 'ev-pos' : 'clv-neg'}">${n.toFixed(2)}</span>`;
+  return `<div class="small" style="margin-top:4px">${tf('move-since', { d })} ${arrow(p.a, r.oddsA)} / ${arrow(p.b, r.oddsB)}</div>`;
+}
 
 function bookList(r, e) {
   // single-bookmaker paste: books is empty -> just the margin as before
@@ -1789,10 +1919,14 @@ const mktLine = (label, p, idx, key, r, thr) => `<div class="mkt-line"><span cla
   <span class="pp">${(p * 100).toFixed(1)}%</span><span class="fair">${p > 0.001 ? (1 / p).toFixed(2) : '-'}</span>
   ${moIn(idx, key, r)} ${evSpan(p, r.mo?.[key], thr)}</div>`;
 
+function tierLabel(r) {
+  return r.tier ? `<span class="small" style="color:${r.lowTier ? 'var(--yellow)' : 'var(--text2)'}">${t('tier-' + (TIER_RANK[r.tier] >= 3 ? 'premium' : TIER_RANK[r.tier] >= 2 ? 'pro' : 'low'))}</span>` : '';
+}
+
 function matchCellHtml(r) {
   const when = [r.live ? `<span class="badge-live">${tf('live-tag', { s: r.score ? r.score.join(':') : '' }).trim()}</span>` : esc(r.when), `Bo${r.bo}`].filter(Boolean).join(' · ');
   return `<div class="small">${esc(r.league)}</div><div class="t-name">${esc(r.a)}</div><div class="t-name">${esc(r.b)}</div><div class="small">${when}</div>`
-    + (r.reliable === false ? `<div class="small" style="color:var(--yellow)">${t('mkt-lowdata')}</div>` : '');
+    + tierLabel(r) + (r.reliable === false ? `<div class="small" style="color:var(--yellow)">${t('mkt-lowdata')}</div>` : '');
 }
 
 function renderMapsTable() {
@@ -1859,7 +1993,7 @@ function renderTable() {
   }
 
   const nOdds = rows.filter(r => r.oddsA).length;
-  const nVal = view.filter(x => x.e && x.e.bestEv >= thr && x.r.reliable !== false).length;
+  const nVal = view.filter(x => x.e && x.e.bestEv >= rowThr(x.r) && x.r.reliable !== false).length;
   const bs = bookStats(rows);
   document.getElementById('summary-line').innerHTML = tf('summary', { n: rows.length, k: nOdds, v: nVal, ev: (thr * 100).toFixed(1).replace(/\.0$/, '') })
     + (bs.length ? '<br>' + t('books-cmp') + ' ' + bs.sort((x, y) => x.margin - y.margin)
@@ -1873,14 +2007,14 @@ function renderTable() {
   </tr></thead>`;
 
   const body = view.map(({ r, idx, e }) => {
-    const isValue = e && e.bestEv >= thr && r.reliable !== false;
-    const unreliableEdge = e && e.bestEv >= thr && r.reliable === false;
+    const isValue = e && e.bestEv >= rowThr(r) && r.reliable !== false;
+    const unreliableEdge = e && e.bestEv >= thr && (r.reliable === false || e.bestEv < rowThr(r));
     const when = [r.live ? `<span class="badge-live">${tf('live-tag', { s: r.score ? r.score.join(':') : '' }).trim()}</span>` : esc(r.when), `Bo${r.bo}`].filter(Boolean).join(' · ');
     const matchCell = `
       <div class="small">${esc(r.league)}</div>
       <div class="t-name">${esc(r.a)}</div>
       <div class="t-name">${esc(r.b)}</div>
-      <div class="small">${when}</div>`;
+      <div class="small">${when}</div>${tierLabel(r)}`;
 
     let modelCell = '', fairCell = '', bookCell = '', evCell = '', pickCell = '', dataCell = '';
     if (r.status === 'done' && r.res) {
@@ -1889,14 +2023,14 @@ function renderTable() {
                    <div><span class="t-name">${pct(1 - ps)}</span>${e ? ` <span class="small">${t('lbl-nv')} ${pct(e.nvB)}</span>` : ''}</div>`;
       fairCell = `<div>${(1 / ps).toFixed(2)}</div><div>${(1 / (1 - ps)).toFixed(2)}</div>`;
       if (e) {
-        bookCell = `<div>${r.oddsA.toFixed(2)}</div><div>${r.oddsB.toFixed(2)}</div>` + bookList(r, e);
+        bookCell = `<div>${r.oddsA.toFixed(2)}</div><div>${r.oddsB.toFixed(2)}</div>` + bookList(r, e) + moveHtml(r);
         evCell = `<div class="${evCls(e.evA)}">${evFmt(e.evA)}</div><div class="${evCls(e.evB)}">${evFmt(e.evB)}</div>`;
         if (isValue) {
           const nm = e.side === 'a' ? r.a : r.b;
           const od = e.side === 'a' ? r.oddsA : r.oddsB;
           const bk = r.books && r.books.length ? ' · ' + esc(e.side === 'a' ? r.bestA : r.bestB) : '';
           pickCell = `<div class="pick">▶ ${esc(nm)}</div><div class="small">@ ${od.toFixed(2)}${bk} · EV ${evFmt(e.bestEv)}</div>`;
-        } else pickCell = unreliableEdge ? `<span class="pick-none" style="color:var(--yellow)">${t('pick-unreliable')}</span>` : `<span class="pick-none">${t('pick-none')}</span>`;
+        } else pickCell = unreliableEdge ? `<span class="pick-none" style="color:var(--yellow)">${t(r.reliable === false ? 'pick-unreliable' : 'pick-lowtier')}</span>` : `<span class="pick-none">${t('pick-none')}</span>`;
       } else {
         bookCell = `<span class="small">${t('no-odds')}</span>`;
         evCell = pickCell = '<span class="small">-</span>';
@@ -1959,7 +2093,7 @@ function saveRow(idx) {
     timestamp: Date.now() + idx,
     teamAId: r.idA, teamBId: r.idB, teamAName: r.a, teamBName: r.b,
     p1: r.res.ps, odds: e ? { a: r.oddsA, b: r.oddsB } : null,
-    side: e ? e.side : null, ev: e ? e.bestEv : null, isPick: !!(e && e.bestEv >= getMinEv() && r.reliable !== false),
+    side: e ? e.side : null, ev: e ? e.bestEv : null, isPick: !!(e && e.bestEv >= rowThr(r) && r.reliable !== false), key: snapKey(r.a, r.b), tier: r.tier || null,
     live: !!r.live, model: r.res.pm ? 'players' : 'opendota',
     books: r.books && r.books.length ? r.books : null, book: e && r.books && r.books.length ? (e.side === 'a' ? r.bestA : r.bestB) : null
   });
@@ -2224,6 +2358,7 @@ function saveOdds(id) {
     rec.side = e.side; rec.ev = e.bestEv;
   }
   rec.close = (ca && cb) ? { a: ca, b: cb } : null;
+  rec.closeManual = !!(ca && cb); delete rec.closeAuto; delete rec.closeBook;
   saveHistoryArr(hist);
   renderHistoryTab();
 }
@@ -2268,7 +2403,8 @@ function renderHistoryTab() {
       line += tf('hist-side', { team: esc(sideName), o: c.taken.toFixed(2), ev: c.ev != null ? sgn(c.ev) : '-' }) + (r.book ? ' (' + esc(r.book) + ')' : '')
         + (r.isPick ? ` · <b>${t('hist-pick')}</b>` : '');
       if (c.clv != null) {
-        line += '<br>' + tf('hist-close-line', { o: c.closeSide.toFixed(2), f: c.fairClose.toFixed(2), m: (c.closeMargin * 100).toFixed(1) })
+        const autoTxt = r.closeAuto ? ' · ' + tf('hist-close-auto', { d: new Date(r.closeAuto).toLocaleString(_lang === 'en' ? 'en-GB' : 'cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) }) + (r.closeBook ? ' ' + esc(r.closeBook) : '') : '';
+        line += '<br>' + tf('hist-close-line', { o: c.closeSide.toFixed(2), f: c.fairClose.toFixed(2), m: (c.closeMargin * 100).toFixed(1) }) + autoTxt
           + ` · CLV <span class="${c.clv >= 0 ? 'clv-pos' : 'clv-neg'}">${sgn(c.clv)}</span>`;
       }
     } else {
@@ -2318,6 +2454,7 @@ try { const mj = localStorage.getItem(MODEL_KEY); if (mj) PLAYER_MODEL = JSON.pa
 try { const ov = localStorage.getItem('dota_offline_v1'); if (ov === '0') document.getElementById('offline-mode').checked = false; } catch {}
 applyLang();
 renderModelStatus();
+autoLoadModel();
 </script>
 </body>
 </html>
