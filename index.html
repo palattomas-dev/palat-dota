@@ -221,7 +221,7 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
     </div>
     <div>
       <div class="header-title">Dota 2 Match Analyzer</div>
-      <div class="header-sub">OPENDOTA EDGE ENGINE · v0.17</div>
+      <div class="header-sub">OPENDOTA EDGE ENGINE · v0.18</div>
     </div>
     <div class="lang-toggle">
       <button class="lang-btn active" id="btn-lang-cs" onclick="setLang('cs')">CS</button>
@@ -369,7 +369,7 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
   <div class="data-quality" data-i18n="data-quality-text">
     Data: <a href="https://www.opendota.com" target="_blank">OpenDota API</a> (community-maintained, free tier).
   </div>
-  <div class="footer-version">DOTA 2 MATCH ANALYZER · v0.17 · SISTER TOOL TO CS2 TRADER DASHBOARD</div>
+  <div class="footer-version">DOTA 2 MATCH ANALYZER · v0.18 · SISTER TOOL TO CS2 TRADER DASHBOARD</div>
 </div>
 
 <script>
@@ -1303,11 +1303,13 @@ function playerModelP(model, idsA, idsB, teamIdA, teamIdB, nowS = Date.now() / 1
   const ids = arr => [...new Set(arr.filter(Boolean))];
   const ua = ids(idsA), ub = ids(idsB);
   const known = arr => arr.filter(i => typeof model.players[i] === 'number').length;
-  // v4: like the backtest, a player never seen counts as a newcomer (BASE); at least 2 known per side
+  // v4: like the backtest, a player never seen counts as a newcomer (BASE - rookie); at least 2 known per side
   const v4 = model.version >= 4;
   const minKnown = v4 ? 2 : 3;
   if (ua.length < 3 || ub.length < 3 || known(ua) < minKnown || known(ub) < minKnown) return null;
-  const rate = arr => arr.map(i => typeof model.players[i] === 'number' ? dec(model.players[i]) : (v4 ? BASE : null)).filter(x => x != null);
+  // a player never seen starts below average, exactly like in the backtest (model.rookie, 900 since Dec 2026)
+  const ROOK = BASE - (typeof model.rookie === 'number' ? model.rookie : 0);
+  const rate = arr => arr.map(i => typeof model.players[i] === 'number' ? dec(model.players[i]) : (v4 ? ROOK : null)).filter(x => x != null);
   const ka = rate(ua), kb = rate(ub);
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
   const dPl = mean(ka) - mean(kb);
