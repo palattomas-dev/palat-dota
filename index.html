@@ -221,7 +221,7 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
     </div>
     <div>
       <div class="header-title">Dota 2 Match Analyzer</div>
-      <div class="header-sub">OPENDOTA EDGE ENGINE · v0.16</div>
+      <div class="header-sub">OPENDOTA EDGE ENGINE · v0.17</div>
     </div>
     <div class="lang-toggle">
       <button class="lang-btn active" id="btn-lang-cs" onclick="setLang('cs')">CS</button>
@@ -247,6 +247,13 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
         <div class="input-block">
           <label data-i18n="lbl-min-ev">Min. EV pro tip (%)</label>
           <input type="number" id="min-ev" value="5" step="0.5" min="0" onchange="renderTable()">
+        </div>
+        <div class="input-block">
+          <label data-i18n="lbl-basis">Tipy počítat z</label>
+          <select id="pick-basis" onchange="try{localStorage.setItem('dota_basis_v1', this.value)}catch{}; renderTable()">
+            <option value="blend" data-i18n="basis-blend">trh + model (doporučeno)</option>
+            <option value="model" data-i18n="basis-model">jen model</option>
+          </select>
         </div>
         <div class="input-block">
           <label data-i18n="lbl-sort">Řazení</label>
@@ -352,7 +359,9 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
         <option value="all" data-i18n="hist-filter-all">všechny uložené</option>
         <option value="picks" data-i18n="hist-filter-picks">jen tipy s edge</option>
       </select>
+      <button class="act-btn" onclick="autoResolveHistory(true)" data-i18n="hist-resolve">🔄 Doplnit výsledky</button>
     </div>
+    <div class="status-line" id="hist-status"></div>
     <div class="hint" data-i18n="hist-hint" style="margin:-6px 0 16px"></div>
     <div id="hist-list"></div>
   </div>
@@ -360,7 +369,7 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
   <div class="data-quality" data-i18n="data-quality-text">
     Data: <a href="https://www.opendota.com" target="_blank">OpenDota API</a> (community-maintained, free tier).
   </div>
-  <div class="footer-version">DOTA 2 MATCH ANALYZER · v0.16 · SISTER TOOL TO CS2 TRADER DASHBOARD</div>
+  <div class="footer-version">DOTA 2 MATCH ANALYZER · v0.17 · SISTER TOOL TO CS2 TRADER DASHBOARD</div>
 </div>
 
 <script>
@@ -524,6 +533,15 @@ const TRANSLATIONS = {
     'hist-resolved':   'Vyhodnoceno',
     'hist-accuracy':   'Přesnost',
     'hist-empty':      'Zatím žádná historie.',
+    'lbl-basis':       'Tipy počítat z',
+    'basis-blend':     'trh + model (doporučeno)',
+    'basis-model':     'jen model',
+    'lbl-blend':       'komb.',
+    'hist-auto-res':   'výsledek {s} doplněn automaticky z OpenDota',
+    'hist-store-err':  'Historii se nepodařilo uložit (úložiště prohlížeče je plné nebo blokované).',
+    'hist-resolve':    '🔄 Doplnit výsledky',
+    'hist-resolving':  'Hledám výsledky v OpenDota...',
+    'hist-resolved-n': 'Doplněno výsledků: {n}.',
     'hist-favored':    'model favorizoval {team} ({pct}%)',
     'hist-mark-winner':'✓ Vyhrál {team}',
     'hist-winner-was': 'Skutečný vítěz: {team}',
@@ -704,6 +722,15 @@ const TRANSLATIONS = {
     'hist-resolved':   'Resolved',
     'hist-accuracy':   'Accuracy',
     'hist-empty':      'No history yet.',
+    'lbl-basis':       'Picks based on',
+    'basis-blend':     'market + model (recommended)',
+    'basis-model':     'model only',
+    'lbl-blend':       'blend',
+    'hist-auto-res':   'result {s} filled in automatically from OpenDota',
+    'hist-store-err':  'History could not be saved (browser storage is full or blocked).',
+    'hist-resolve':    '🔄 Fetch results',
+    'hist-resolving':  'Looking up results on OpenDota...',
+    'hist-resolved-n': 'Results filled in: {n}.',
     'hist-favored':    'model favored {team} ({pct}%)',
     'hist-mark-winner':'✓ {team} won',
     'hist-winner-was': 'Actual winner: {team}',
@@ -1094,18 +1121,33 @@ function bookStats(rowsIn) {
   return Object.entries(st).map(([name, v]) => ({ name, n: v.n, margin: v.marg / v.n, best: v.best }));
 }
 
-/** P(A wins series) from per-map probability p, current map score and best-of N. */
-function seriesProb(p, wa = 0, wb = 0, bo = 3) {
+/**
+ * Maps inside a series are not independent: the winner of the previous map gets +mom on the logit of
+ * the next one (fitted in backtest.py on the exact series score, exported as model.mom).
+ * p is the probability of the FIRST map; last = 1/0 who won the previous map (null = unknown / start).
+ */
+const seriesMom = () => (typeof PLAYER_MODEL !== 'undefined' && typeof PLAYER_MODEL?.mom === 'number' ? PLAYER_MODEL.mom : 0);
+function mapP(p, last, mom) {
+  if (!mom || last == null) return p;
+  const lg = Math.log(p / (1 - p)) + (last ? mom : -mom);
+  return 1 / (1 + Math.exp(-lg));
+}
+/** Who won the previous map from a live score: only known for 1:0 / 0:1 style leads after one map. */
+const lastFromScore = (wa, wb) => (wa + wb === 0 || wa === wb ? null : (wa + wb === 1 ? (wa > wb ? 1 : 0) : null));
+
+/** P(A wins series) from first-map probability p, current map score and best-of N. */
+function seriesProb(p, wa = 0, wb = 0, bo = 3, mom = seriesMom()) {
   const need = Math.floor(bo / 2) + 1;
   const memo = {};
-  const f = (a, b) => {
+  const f = (a, b, last) => {
     if (a >= need) return 1;
     if (b >= need) return 0;
-    const k = a + ',' + b;
+    const k = a + ',' + b + ',' + last;
     if (k in memo) return memo[k];
-    return (memo[k] = p * f(a + 1, b) + (1 - p) * f(a, b + 1));
+    const q = mapP(p, last, mom);
+    return (memo[k] = q * f(a + 1, b, 1) + (1 - q) * f(a, b + 1, 0));
   };
-  return f(wa, wb);
+  return f(wa, wb, lastFromScore(wa, wb));
 }
 
 /** Margin, no-vig probabilities and EV per unit stake for both sides. */
@@ -1115,6 +1157,24 @@ function computeEdge(ps, oA, oB) {
   const evA = ps * oA - 1, evB = (1 - ps) * oB - 1;
   const side = evA >= evB ? 'a' : 'b';
   return { margin: sum - 1, nvA: iA / sum, nvB: iB / sum, evA, evB, side, bestEv: Math.max(evA, evB) };
+}
+
+/**
+ * Market + model blend: logit(p) = MKT_W * logit(no-vig market consensus) + MOD_W * logit(model).
+ * Fitted in market_eval.py on OPENING prices (Pinnacle, 1xBet, bet365; 858 series): the model adds a little
+ * information to the opening line (LL 0.5613 -> 0.5575) but none to the closing line.
+ */
+const MKT_W = 1.0, MOD_W = 0.2;
+const lgt = p => { const q = Math.min(Math.max(p, 1e-6), 1 - 1e-6); return Math.log(q / (1 - q)); };
+function marketNv(books, oA, oB) {
+  const pairs = (books && books.length ? books.map(b => [b.a, b.b]) : [[oA, oB]]).filter(([a, b]) => a > 1 && b > 1);
+  if (!pairs.length) return null;
+  const m = pairs.reduce((s, [a, b]) => s + lgt((1 / a) / (1 / a + 1 / b)), 0) / pairs.length;
+  return 1 / (1 + Math.exp(-m));
+}
+function blendP(ps, q) {
+  if (q == null) return null;
+  return 1 / (1 + Math.exp(-(MKT_W * lgt(q) + MOD_W * lgt(ps))));
 }
 
 const normName = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1234,14 +1294,25 @@ function sameCore(coreIds, sideIds, min = H2H_MIN_CORE) {
  * therefore priced in directly), blended with the team Elo using the weight fitted in the backtest.
  * Returns null (fall back to OpenDota team rating) when fewer than 3 players per side are known.
  */
-function playerModelP(model, idsA, idsB, teamIdA, teamIdB) {
+function playerModelP(model, idsA, idsB, teamIdA, teamIdB, nowS = Date.now() / 1000) {
   if (!model || !model.players || !idsA || !idsB) return null;
-  const known = ids => ids.map(i => model.players[i]).filter(x => typeof x === 'number');
-  const ka = known(idsA), kb = known(idsB);
-  if (ka.length < 3 || kb.length < 3) return null;
+  const BASE = typeof model.base === 'number' ? model.base : 1500;
+  // v4 export: ratings are already pulled towards the mean as of asof; pull further for the days since then
+  const f = model.decayed && model.tau && model.asof_t ? Math.exp(-Math.max(0, nowS - model.asof_t) / 86400 / model.tau) : 1;
+  const dec = v => BASE + (v - BASE) * f;
+  const ids = arr => [...new Set(arr.filter(Boolean))];
+  const ua = ids(idsA), ub = ids(idsB);
+  const known = arr => arr.filter(i => typeof model.players[i] === 'number').length;
+  // v4: like the backtest, a player never seen counts as a newcomer (BASE); at least 2 known per side
+  const v4 = model.version >= 4;
+  const minKnown = v4 ? 2 : 3;
+  if (ua.length < 3 || ub.length < 3 || known(ua) < minKnown || known(ub) < minKnown) return null;
+  const rate = arr => arr.map(i => typeof model.players[i] === 'number' ? dec(model.players[i]) : (v4 ? BASE : null)).filter(x => x != null);
+  const ka = rate(ua), kb = rate(ub);
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
   const dPl = mean(ka) - mean(kb);
-  const ta = model.teams?.[teamIdA], tb = model.teams?.[teamIdB];
+  const rawA = model.teams?.[teamIdA], rawB = model.teams?.[teamIdB];
+  const ta = typeof rawA === 'number' ? dec(rawA) : rawA, tb = typeof rawB === 'number' ? dec(rawB) : rawB;
   const usedTeam = typeof ta === 'number' && typeof tb === 'number';
   const dTeam = usedTeam ? ta - tb : dPl;
   const w = typeof model.w === 'number' ? model.w : 0.5;
@@ -1252,10 +1323,10 @@ function playerModelP(model, idsA, idsB, teamIdA, teamIdB) {
   // how established are the players' ratings (games in the backtest data); null when the export lacks it
   const exp = ids => {
     if (!model.pgames) return null;
-    const g = ids.map(i => model.pgames[i]).filter(x => typeof x === 'number');
+    const g = ids.map(i => typeof model.pgames[i] === 'number' ? model.pgames[i] : 0);   // unknown player = 0 games
     return g.length ? Math.round(g.reduce((s, x) => s + x, 0) / g.length) : 0;
   };
-  return { p, nA: ka.length, nB: kb.length, usedTeam, gA: exp(idsA), gB: exp(idsB) };
+  return { p, nA: known(ua), nB: known(ub), usedTeam, gA: exp(ua), gB: exp(ub) };
 }
 /**
  * CLV for a saved record. Side = the one the model preferred at save time (higher EV).
@@ -1264,9 +1335,10 @@ function playerModelP(model, idsA, idsB, teamIdA, teamIdB) {
 function clvOf(rec) {
   const o = rec.odds, c = rec.close;
   if (!o || !o.a || !o.b) return null;
-  const side = rec.side || computeEdge(rec.p1, o.a, o.b).side;
+  const pr = rec.pb != null ? rec.pb : rec.p1;          // probability the pick was made from (blend or model)
+  const side = rec.side || computeEdge(pr, o.a, o.b).side;
   const taken = side === 'a' ? o.a : o.b;
-  const res = { side, taken, ev: rec.p1 != null ? (side === 'a' ? rec.p1 : 1 - rec.p1) * taken - 1 : null };
+  const res = { side, taken, ev: pr != null ? (side === 'a' ? pr : 1 - pr) * taken - 1 : null };
   if (!c || !c.a || !c.b) return res;
   const ia = 1 / c.a, ib = 1 / c.b, sum = ia + ib;
   const q = (side === 'a' ? ia : ib) / sum;
@@ -1292,14 +1364,15 @@ function histSummary(recs) {
            nCmp: cmp.length, llModel, llClose };
 }
 /** Probability of every final series score from per-map p, current score and best-of. */
-function seriesDist(p, wa = 0, wb = 0, bo = 3) {
+function seriesDist(p, wa = 0, wb = 0, bo = 3, mom = seriesMom()) {
   const need = Math.floor(bo / 2) + 1;
   const out = {};
-  const go = (a, b, pr) => {
+  const go = (a, b, last, pr) => {
     if (a === need || b === need) { const k = a + ':' + b; out[k] = (out[k] || 0) + pr; return; }
-    go(a + 1, b, pr * p); go(a, b + 1, pr * (1 - p));
+    const q = mapP(p, last, mom);
+    go(a + 1, b, 1, pr * q); go(a, b + 1, 0, pr * (1 - q));
   };
-  go(wa, wb, 1);
+  go(wa, wb, lastFromScore(wa, wb), 1);
   return Object.entries(out).map(([k, pr]) => ({ k, a: Number(k.split(':')[0]), b: Number(k.split(':')[1]), p: pr }))
     .sort((x, y) => (y.a - y.b) - (x.a - x.b));
 }
@@ -1785,6 +1858,7 @@ async function runOddsAnalysis() {
     const thr = getMinEv();
     const v = rows.filter(r => r.reliable !== false && rowEdge(r)?.bestEv >= rowThr(r)).length;
     setStatusEl('status-odds', tf('status-finished', { ev: (thr * 100).toFixed(1).replace(/\.0$/, ''), v }), 'ok');
+    autoResolveHistory();
   } catch (err) {
     console.error(err);
     setStatusEl('status-odds', t('status-err') + err.message, 'err');
@@ -1855,6 +1929,7 @@ async function analyzeRow(row) {
     if (row.lowTier) flags.push({ k: 'flag-lowtier', v: { ev: Math.round(LOW_TIER_EV * 100) } });
     row.reliable = !flags.some(f => f.bad);
     row.status = 'done';
+    saveRowObj(row);
   } catch (err) {
     console.error(err);
     row.status = 'error'; row.errMsg = err.message;
@@ -1869,9 +1944,17 @@ function getMinEv() {
   return (isNaN(v) ? 5 : v) / 100;
 }
 
+const pickBasis = () => document.getElementById('pick-basis')?.value || 'blend';
+/** Probability the picks are computed from: blend of market and model (default) or the model alone. */
+function rowProb(r) {
+  if (!r.res) return null;
+  if (pickBasis() === 'model') return r.res.ps;
+  const q = marketNv(r.books, r.oddsA, r.oddsB);
+  return q == null ? r.res.ps : blendP(r.res.ps, q);
+}
 function rowEdge(r) {
   if (!r.res || !r.oddsA || !r.oddsB) return null;
-  return computeEdge(r.res.ps, r.oddsA, r.oddsB);
+  return computeEdge(rowProb(r), r.oddsA, r.oddsB);
 }
 
 const pct = x => (x * 100).toFixed(1) + '%';
@@ -2019,9 +2102,10 @@ function renderTable() {
     let modelCell = '', fairCell = '', bookCell = '', evCell = '', pickCell = '', dataCell = '';
     if (r.status === 'done' && r.res) {
       const ps = r.res.ps;
-      modelCell = `<div><span class="t-name">${pct(ps)}</span>${e ? ` <span class="small">${t('lbl-nv')} ${pct(e.nvA)}</span>` : ''}</div>
-                   <div><span class="t-name">${pct(1 - ps)}</span>${e ? ` <span class="small">${t('lbl-nv')} ${pct(e.nvB)}</span>` : ''}</div>`;
-      fairCell = `<div>${(1 / ps).toFixed(2)}</div><div>${(1 / (1 - ps)).toFixed(2)}</div>`;
+      const pb = rowProb(r), showB = e && pickBasis() === 'blend' && pb !== ps;
+      modelCell = `<div><span class="t-name">${pct(ps)}</span>${e ? ` <span class="small">${t('lbl-nv')} ${pct(e.nvA)}</span>` : ''}${showB ? ` <span class="small">${t('lbl-blend')} ${pct(pb)}</span>` : ''}</div>
+                   <div><span class="t-name">${pct(1 - ps)}</span>${e ? ` <span class="small">${t('lbl-nv')} ${pct(e.nvB)}</span>` : ''}${showB ? ` <span class="small">${t('lbl-blend')} ${pct(1 - pb)}</span>` : ''}</div>`;
+      fairCell = `<div>${(1 / pb).toFixed(2)}</div><div>${(1 / (1 - pb)).toFixed(2)}</div>`;
       if (e) {
         bookCell = `<div>${r.oddsA.toFixed(2)}</div><div>${r.oddsB.toFixed(2)}</div>` + bookList(r, e) + moveHtml(r);
         evCell = `<div class="${evCls(e.evA)}">${evFmt(e.evA)}</div><div class="${evCls(e.evB)}">${evFmt(e.evB)}</div>`;
@@ -2085,21 +2169,21 @@ async function recalcRow(idx) {
   await analyzeRow(r);
 }
 
-function saveRow(idx) {
-  const r = rows[idx];
-  if (!r.res || r.saved) return;
+/** Every analysed row goes to the history automatically (upsert: no duplicates of the same match). */
+function saveRowObj(r) {
+  if (!r.res) return;
   const e = rowEdge(r);
-  saveToHistory({
-    timestamp: Date.now() + idx,
-    teamAId: r.idA, teamBId: r.idB, teamAName: r.a, teamBName: r.b,
-    p1: r.res.ps, odds: e ? { a: r.oddsA, b: r.oddsB } : null,
+  const ok = saveToHistory({
+    timestamp: Date.now(),
+    teamAId: r.idA, teamBId: r.idB, teamAName: r.a, teamBName: r.b, bo: r.bo,
+    p1: r.res.ps, pb: e ? rowProb(r) : null, basis: e ? pickBasis() : null, odds: e ? { a: r.oddsA, b: r.oddsB } : null,
     side: e ? e.side : null, ev: e ? e.bestEv : null, isPick: !!(e && e.bestEv >= rowThr(r) && r.reliable !== false), key: snapKey(r.a, r.b), tier: r.tier || null,
     live: !!r.live, model: r.res.pm ? 'players' : 'opendota',
     books: r.books && r.books.length ? r.books : null, book: e && r.books && r.books.length ? (e.side === 'a' ? r.bestA : r.bestB) : null
   });
-  r.saved = true;
-  renderTable();
+  r.saved = ok;
 }
+function saveRow(idx) { saveRowObj(rows[idx]); renderTable(); }
 
 function openDetail(idx) {
   const r = rows[idx];
@@ -2187,7 +2271,7 @@ async function runManual() {
     setStatusEl('status-line', t('status-done'), 'ok');
     window._lastResult = res;
     renderResults(res);
-    saveToHistory({ timestamp: res.timestamp, teamAId: res.teamAId, teamBId: res.teamBId, teamAName: res.teamA.name, teamBName: res.teamB.name, p1: res.ps, odds: null });
+    saveToHistory({ timestamp: res.timestamp, teamAId: res.teamAId, teamBId: res.teamBId, teamAName: res.teamA.name, teamBName: res.teamB.name, p1: res.ps, odds: null, bo: res.bo, model: res.pm ? 'players' : 'opendota' });
   } catch (err) {
     console.error(err);
     setStatusEl('status-line', t('status-err') + err.message, 'err');
@@ -2297,7 +2381,7 @@ function showTab(tab) {
     document.getElementById('tab-' + n).style.display = n === tab ? 'block' : 'none';
     document.getElementById('tab-btn-' + n).classList.toggle('active', n === tab);
   });
-  if (tab === 'history') renderHistoryTab();
+  if (tab === 'history') { renderHistoryTab(); autoResolveHistory(); }
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -2309,21 +2393,137 @@ function loadHistory() {
   try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch { return []; }
 }
 function saveHistoryArr(arr) {
-  try { localStorage.setItem(HIST_KEY, JSON.stringify(arr)); } catch {}
+  const txt = JSON.stringify(arr);
+  try { localStorage.setItem(HIST_KEY, txt); return true; }
+  catch {
+    // storage full: the team cache is disposable, the history is not
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith('dota_bundle_v1_')).forEach(k => localStorage.removeItem(k));
+      localStorage.setItem(HIST_KEY, txt); return true;
+    } catch {
+      ['status-odds', 'status-line', 'hist-status'].forEach(id => { if (document.getElementById(id)) setStatusEl(id, t('hist-store-err'), 'err'); });
+      return false;
+    }
+  }
 }
 
+const HIST_DEDUP_MS = 3 * 86400e3;
+/** Same match = same pair of teams (by ID, else by name key), still PENDING and seen within 3 days. */
+function findHistDup(hist, rec) {
+  const pairId = (a, b) => (a && b ? [Number(a), Number(b)].sort((x, y) => x - y).join('-') : null);
+  const id = pairId(rec.teamAId, rec.teamBId), key = snapKey(rec.teamAName, rec.teamBName);
+  return hist.find(h => h.status === 'PENDING' && Math.abs(rec.timestamp - (h.lastSeen || h.timestamp)) < HIST_DEDUP_MS &&
+    ((id && pairId(h.teamAId, h.teamBId) === id) || snapKey(h.teamAName, h.teamBName) === key));
+}
+
+/** Turn a record to the team order of an existing one (bookmakers list home/away differently). */
+function orientRec(rec, ref) {
+  const swapped = rec.teamAId && ref.teamAId ? Number(rec.teamAId) !== Number(ref.teamAId)
+    : (coreName(rec.teamAName) || normName(rec.teamAName)) !== (coreName(ref.teamAName) || normName(ref.teamAName));
+  if (!swapped) return rec;
+  const fl = o => (o ? { ...o, a: o.b, b: o.a } : o);
+  return { ...rec, teamAId: rec.teamBId, teamBId: rec.teamAId, teamAName: rec.teamBName, teamBName: rec.teamAName,
+    p1: 1 - rec.p1, pb: rec.pb != null ? 1 - rec.pb : rec.pb, odds: fl(rec.odds), side: rec.side ? (rec.side === 'a' ? 'b' : 'a') : rec.side,
+    books: rec.books ? rec.books.map(fl) : rec.books };
+}
+
+/**
+ * Insert or update. Rules for an existing PENDING record of the same match:
+ *  - it was a pick: keep its odds (the price you could take then) and model numbers, only refresh lastSeen
+ *  - otherwise: overwrite with the newer analysis (a record without odds never overwrites one with odds)
+ */
 function saveToHistory(rec) {
   const hist = loadHistory();
+  const now = Date.now();
+  const dup = findHistDup(hist, rec);
+  if (dup) {
+    const r = orientRec(rec, dup);
+    dup.lastSeen = now;
+    if (r.bo) dup.bo = r.bo;
+    if (!dup.teamAId && r.teamAId) { dup.teamAId = r.teamAId; dup.teamBId = r.teamBId; }
+    const keepOld = (dup.isPick && !r.isPick) || (dup.odds && !r.odds) || dup.closeManual;
+    if (!keepOld && !(dup.isPick && r.isPick)) {
+      Object.assign(dup, { timestamp: now, p1: r.p1, p2: 1 - r.p1, pb: r.pb ?? null, basis: r.basis || null, odds: r.odds || null,
+        side: r.side ?? null, ev: r.ev ?? null, isPick: !!r.isPick, live: !!r.live, model: r.model || dup.model || null,
+        books: r.books || null, book: r.book || null, tier: r.tier || dup.tier || null });
+      delete dup.close; delete dup.closeAuto; delete dup.closeBook;
+      dup.close = null;
+    }
+    return saveHistoryArr(hist);
+  }
+  let id = rec.timestamp;
+  while (hist.some(h => h.id === id)) id++;
   hist.unshift({
-    id: rec.timestamp, timestamp: rec.timestamp,
+    id, timestamp: rec.timestamp, lastSeen: now,
     teamAId: rec.teamAId, teamBId: rec.teamBId,
-    teamAName: rec.teamAName, teamBName: rec.teamBName,
-    p1: rec.p1, p2: 1 - rec.p1, odds: rec.odds || null,
+    teamAName: rec.teamAName, teamBName: rec.teamBName, bo: rec.bo || null,
+    p1: rec.p1, p2: 1 - rec.p1, pb: rec.pb ?? null, basis: rec.basis || null, odds: rec.odds || null,
     side: rec.side ?? null, ev: rec.ev ?? null, isPick: !!rec.isPick, live: !!rec.live, model: rec.model || null,
-    books: rec.books || null, book: rec.book || null,
+    books: rec.books || null, book: rec.book || null, tier: rec.tier || null,
     close: null, status: 'PENDING', winner: null
   });
-  saveHistoryArr(hist);
+  return saveHistoryArr(hist);
+}
+
+/** Merge duplicates left from older versions (same match saved several times). Runs once per page load. */
+function dedupeHistory() {
+  const hist = loadHistory();
+  const out = [];
+  [...hist].sort((a, b) => a.timestamp - b.timestamp).forEach(r => {
+    if (r.status === 'PENDING') {
+      const d = findHistDup(out, r);
+      if (d) { const o = orientRec(r, d); if (!d.isPick || o.isPick) Object.assign(d, { ...o, id: d.id }); d.lastSeen = Math.max(d.lastSeen || d.timestamp, r.timestamp); return; }
+    }
+    out.push(r);
+  });
+  if (out.length !== hist.length) saveHistoryArr(out.sort((a, b) => b.timestamp - a.timestamp));
+}
+
+/**
+ * Fill in results of PENDING records from OpenDota: maps between the two teams played after the record
+ * was saved (live records: up to 4 h before), counted until one side reaches the wins needed for its Bo.
+ */
+let _resolving = false;
+async function autoResolveHistory(manual = false) {
+  if (_resolving) return 0;
+  _resolving = true;
+  let n = 0;
+  try {
+    const now = Date.now();
+    const todo = loadHistory().filter(r => r.status === 'PENDING' && r.teamAId && r.teamBId &&
+      now - r.timestamp > 20 * 60e3 && now - r.timestamp < 21 * 86400e3).slice(0, manual ? 25 : 8);
+    if (!todo.length) return 0;
+    if (manual) setStatusEl('hist-status', t('hist-resolving'), '');
+    for (const rec of todo) {
+      const path = `/teams/${rec.teamAId}/matches`;
+      _respCache.delete(path);
+      let list;
+      try { list = await odGet(path); } catch { continue; }
+      const from = rec.timestamp / 1000 - (rec.live ? 4 * 3600 : 1800);
+      const maps = (list || []).filter(m => Number(m.opposing_team_id) === Number(rec.teamBId) && m.start_time >= from)
+        .sort((x, y) => x.start_time - y.start_time);
+      const need = Math.floor((rec.bo || 3) / 2) + 1;
+      let wa = 0, wb = 0;
+      for (const m of maps) {
+        if (m.radiant_win == null) continue;
+        if ((m.radiant_win === m.radiant)) wa++; else wb++;
+        if (wa >= need || wb >= need) break;
+      }
+      if (wa < need && wb < need) continue;
+      const hist = loadHistory();
+      const r = hist.find(h => h.id === rec.id);
+      if (!r || r.status !== 'PENDING') continue;
+      r.winner = wa > wb ? 'a' : 'b';
+      r.status = ((r.p1 >= 0.5) === (r.winner === 'a')) ? 'CORRECT' : 'WRONG';
+      r.autoResult = wa + ':' + wb;
+      if (saveHistoryArr(hist)) n++;
+    }
+  } finally {
+    _resolving = false;
+    if (manual) setStatusEl('hist-status', tf('hist-resolved-n', { n }), 'ok');
+    if (n && document.getElementById('tab-history').style.display !== 'none') renderHistoryTab();
+  }
+  return n;
 }
 
 function markOutcome(id, winner) {
@@ -2332,6 +2532,7 @@ function markOutcome(id, winner) {
   if (!rec) return;
   rec.winner = winner;
   rec.status = ((rec.p1 >= 0.5) === (winner === 'a')) ? 'CORRECT' : 'WRONG';
+  delete rec.autoResult;
   saveHistoryArr(hist);
   renderHistoryTab();
 }
@@ -2340,7 +2541,7 @@ function undoOutcome(id) {
   const hist = loadHistory();
   const rec = hist.find(r => r.id === id);
   if (!rec) return;
-  rec.winner = null; rec.status = 'PENDING';
+  rec.winner = null; rec.status = 'PENDING'; delete rec.autoResult;
   saveHistoryArr(hist);
   renderHistoryTab();
 }
@@ -2354,7 +2555,8 @@ function saveOdds(id) {
   const ta = numIn(`tk-a-${id}`), tb = numIn(`tk-b-${id}`), ca = numIn(`cl-a-${id}`), cb = numIn(`cl-b-${id}`);
   if (ta && tb) {
     rec.odds = { a: ta, b: tb };
-    const e = computeEdge(rec.p1, ta, tb);
+    if (rec.basis === 'blend') rec.pb = blendP(rec.p1, marketNv(null, ta, tb));
+    const e = computeEdge(rec.pb != null ? rec.pb : rec.p1, ta, tb);
     rec.side = e.side; rec.ev = e.bestEv;
   }
   rec.close = (ca && cb) ? { a: ca, b: cb } : null;
@@ -2442,7 +2644,7 @@ function renderHistoryTab() {
             <button onclick="markOutcome(${r.id}, 'a')">${esc(tf('hist-mark-winner', { team: r.teamAName }))}</button>
             <button onclick="markOutcome(${r.id}, 'b')">${esc(tf('hist-mark-winner', { team: r.teamBName }))}</button>
           </div>
-        ` : `<div class="hist-meta" style="margin-top:8px">${esc(tf('hist-winner-was', { team: r.winner === 'a' ? r.teamAName : r.teamBName }))}
+        ` : `<div class="hist-meta" style="margin-top:8px">${esc(tf('hist-winner-was', { team: r.winner === 'a' ? r.teamAName : r.teamBName }))}${r.autoResult ? ' · ' + esc(tf('hist-auto-res', { s: r.autoResult })) : ''}
              <button class="act-btn" style="margin-left:8px" onclick="undoOutcome(${r.id})">${t('hist-undo')}</button></div>`}
       </div>`;
   }).join('');
@@ -2452,6 +2654,9 @@ function renderHistoryTab() {
 try { document.getElementById('odds-input').value = localStorage.getItem(ODDS_KEY) || ''; } catch {}
 try { const mj = localStorage.getItem(MODEL_KEY); if (mj) PLAYER_MODEL = JSON.parse(mj); } catch {}
 try { const ov = localStorage.getItem('dota_offline_v1'); if (ov === '0') document.getElementById('offline-mode').checked = false; } catch {}
+try { const bv = localStorage.getItem('dota_basis_v1'); if (bv === 'model' || bv === 'blend') document.getElementById('pick-basis').value = bv; } catch {}
+try { dedupeHistory(); } catch (e) { console.error(e); }
+setTimeout(() => autoResolveHistory(), 8000);
 applyLang();
 renderModelStatus();
 autoLoadModel();
