@@ -482,6 +482,7 @@ const TRANSLATIONS = {
     'rep-xlsx-fail':   'Knihovnu pro Excel se nepodařilo načíst.',
     'how-mkt':         'trh (OddsPapi)',
     'how-model':       'jen model',
+    'how-derived':     'dopočteno z trhu',
     'how-thin':        'jen model, málo dat',
     'how-none':        'bez modelu',
     'mk-w':            'Vítěz zápasu',
@@ -742,6 +743,7 @@ const TRANSLATIONS = {
     'rep-xlsx-fail':   'The Excel library could not be loaded.',
     'how-mkt':         'market (OddsPapi)',
     'how-model':       'model only',
+    'how-derived':     'derived from market',
     'how-thin':        'model only, little data',
     'how-none':        'no model',
     'mk-w':            'Match winner',
@@ -2254,7 +2256,10 @@ function opFake(path) {
   const sharp = {};
   if (i % 3 !== 2) sharp.pinnacle = { p1, odds1: pr(p1, 0.025), odds2: pr(1 - p1, 0.025) };
   else { sharp.kalshi = { p1: p1 + 0.01, odds1: pr(p1 + 0.01, 0.02), odds2: pr(0.99 - p1, 0.02) }; }
-  return { cached, fake: true, fixtureId: 'idFAKE' + r.tip.id, startTime: r.tip.t, markets: { winner: { n: 4, p1Median: p1 - 0.005, sharp, best1: pr(p1, 0.04), best2: pr(1 - p1, 0.04) } }, other: {} };
+  // map winners and over 2.5 consistent with a per-map probability (team1 side), Pinnacle only
+  const pm = 0.5 + (p1 - 0.5) * 0.6, one = x => ({ n: 3, p1Median: x, sharp: { pinnacle: { p1: x, odds1: pr(x, 0.03), odds2: pr(1 - x, 0.03) } }, best1: pr(x, 0.03), best2: pr(1 - x, 0.03) });
+  return { cached, fake: true, fixtureId: 'idFAKE' + r.tip.id, startTime: r.tip.t, markets: { winner: { n: 4, p1Median: p1 - 0.005, sharp, best1: pr(p1, 0.04), best2: pr(1 - p1, 0.04) },
+    map1: one(pm), map2: one(pm), map3: one(pm), maps25: one(2 * pm * (1 - pm)) } };
 }
 async function opGet(path) {
   if (OP_FAKE) { await new Promise(r => setTimeout(r, 120)); const d = opFake(path); if (d.error) throw new Error(d.error); return d; }
@@ -2302,8 +2307,8 @@ function opRenderPanel() {
 }
 
 /** Fair probability of team a (Tipsport order) from a fixture summary: Pinnacle no-vig, else mean of median, Kalshi, Polymarket. */
-function opFair(sum, flip) {
-  const w = sum && sum.markets && sum.markets.winner;
+function opFair(sum, flip, key = 'winner', sided = true) {
+  const w = sum && sum.markets && sum.markets[key];
   if (!w) return null;
   let p, src;
   if (w.sharp && w.sharp.pinnacle) { p = w.sharp.pinnacle.p1; src = 'Pinnacle'; }
@@ -2312,7 +2317,7 @@ function opFair(sum, flip) {
     if (!xs.length) return null;
     p = xs.reduce((s, x) => s + x[1], 0) / xs.length; src = xs.map(x => x[0]).join(' + ');
   }
-  return { p: flip ? 1 - p : p, src, n: w.n };
+  return { p: flip && sided ? 1 - p : p, src, n: w.n };
 }
 
 function opCheck(r, idx) {
@@ -2358,6 +2363,11 @@ async function opScan() {
       catch (e) { r.op = { at: Date.now(), err: e.message, fid: f.id }; if (/quota|kvót/i.test(e.message)) throw e; continue; }
       if (!sum.cached) calls++;
       const fair = opFair(sum, flip);
+      // other markets in Tipsport team order: map winners and total maps (over 2.5, no side)
+      const fm = {};
+      ['map1', 'map2', 'map3'].forEach((k, i) => { const x = opFair(sum, flip, k); if (x) fm['m' + (i + 1)] = x.p; });
+      const o = opFair(sum, flip, 'maps25', false); if (o) fm.o25 = o.p;
+      r.fairM = fm;
       r.op = { at: Date.now(), fid: f.id, flip, sum, fair };
       if (fair) { r.fair = fair.p; r.fairSrc = fair.src; found++; if (!OP_FAKE) saveRowObj(r); }   // fake prices never reach the history
       renderTable();
@@ -2401,20 +2411,32 @@ function repCompute(r) {
     dist = {}; seriesDist(p, 0, 0, 3).forEach(x => { dist[x.k] = x.p; });
   }
   const hm = h3 ? 'model' : 'none';
-  [1, 2, 3].forEach(n => { const w = m['m' + n]; if (!w) return;
-    add(tf('mk-map', { n }), A, w[0], q[n - 1], null, hm); add(tf('mk-map', { n }), B, w[1], q[n - 1] != null ? 1 - q[n - 1] : null, null, hm); });
+  const FM = r.fairM || {};
+  const mh = n => (FM['m' + n] != null ? 'mkt' : hm);
+  [1, 2, 3].forEach(n => { const w = m['m' + n]; if (!w) return; const f = FM['m' + n];
+    add(tf('mk-map', { n }), A, w[0], q[n - 1], f, mh(n)); add(tf('mk-map', { n }), B, w[1], q[n - 1] != null ? 1 - q[n - 1] : null, f != null ? 1 - f : null, mh(n)); });
+  // market-derived series scores (Bo3): W = A wins, O = over 2.5 maps, Q = A wins map 3
+  let dm = null;
+  if (r.bo === 3 && r.fair != null && FM.o25 != null && FM.m3 != null) {
+    const W = r.fair, O = FM.o25, Q = FM.m3;
+    const d = { '2:0': W - O * Q, '2:1': O * Q, '1:2': O * (1 - Q), '0:2': 1 - W - O * (1 - Q) };
+    if (Object.values(d).every(x => x > -0.02)) { dm = {}; Object.entries(d).forEach(([k, v]) => { dm[k] = Math.min(0.999, Math.max(0.001, v)); }); }
+  }
   (m.tot || []).forEach(([l, u, o]) => {
     const pOver = dist && l === 2.5 ? (dist['2:1'] || 0) + (dist['1:2'] || 0) : null;
-    add(t('mk-tot'), `${t('lbl-under')} ${l}`, u, pOver != null ? 1 - pOver : null, null, pOver != null ? 'model' : 'none');
-    add(t('mk-tot'), `${t('lbl-over')} ${l}`, o, pOver, null, pOver != null ? 'model' : 'none');
+    const f = l === 2.5 ? FM.o25 : null, h = f != null ? 'mkt' : pOver != null ? 'model' : 'none';
+    add(t('mk-tot'), `${t('lbl-under')} ${l}`, u, pOver != null ? 1 - pOver : null, f != null ? 1 - f : null, h);
+    add(t('mk-tot'), `${t('lbl-over')} ${l}`, o, pOver, f, h);
   });
   (m.tm || []).forEach(([side, l, u, o]) => {
     const nm = side === 'a' ? A : B;
     const pAny = dist && l === 0.5 ? 1 - (side === 'a' ? (dist['0:2'] || 0) : (dist['2:0'] || 0)) : null;
-    add(tf('mk-tm', { t: nm }), `${t('lbl-under')} ${l}`, u, pAny != null ? 1 - pAny : null, null, pAny != null ? 'model' : 'none');
-    add(tf('mk-tm', { t: nm }), `${t('lbl-over')} ${l}`, o, pAny, null, pAny != null ? 'model' : 'none');
+    const fAny = dm && l === 0.5 ? 1 - (side === 'a' ? dm['0:2'] : dm['2:0']) : null;
+    const h = fAny != null ? 'derived' : pAny != null ? 'model' : 'none';
+    add(tf('mk-tm', { t: nm }), `${t('lbl-under')} ${l}`, u, pAny != null ? 1 - pAny : null, fAny != null ? 1 - fAny : null, h);
+    add(tf('mk-tm', { t: nm }), `${t('lbl-over')} ${l}`, o, pAny, fAny, h);
   });
-  if (m.cs) ['2:0', '2:1', '1:2', '0:2'].forEach(k => { if (m.cs[k]) add(t('mk-cs'), k, m.cs[k], dist ? dist[k] || 0 : null, null, dist ? 'model' : 'none'); });
+  if (m.cs) ['2:0', '2:1', '1:2', '0:2'].forEach(k => { if (m.cs[k]) add(t('mk-cs'), k, m.cs[k], dist ? dist[k] || 0 : null, dm ? dm[k] : null, dm ? 'derived' : dist ? 'model' : 'none'); });
   // kills and map length: only the lines Tipsport lists; the model is per map
   const kd = PLAYER_MODEL?.kd;
   const k = ok && kd && r.idA && r.idB ? kdPredict(kd, r.idA, r.idB) : null;

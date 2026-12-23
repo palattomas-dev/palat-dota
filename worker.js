@@ -24,9 +24,9 @@ const OP_BASE = 'https://api.oddspapi.io/v4';
 const OP_SPORT_DOTA = 16;
 const OP_SHARP = ['pinnacle', 'polymarket', 'kalshi'];
 const OP_FLOOR = 10;
-// Dota market ids. Series winner 161/162 = participant1/participant2 [verified: oddspapi.py, odds_cache.json].
-// Other Dota markets are returned generically (every two-way market by id) until their ids are verified via /odds/markets.
-const OP_MARKETS = { winner: [161, 161, 162] };
+// Dota market ids [verified 23. 12. 2026 via /v4/markets?sportId=16]: outcome 1 = participant1 (or Over).
+// winner 161/162, map 1-3 winner 1647/1648, 1649/1650, 1651/1652, total maps 2.5 Over 163 / Under 164.
+const OP_MARKETS = { winner: [161, 161, 162], map1: [1647, 1647, 1648], map2: [1649, 1649, 1650], map3: [1651, 1651, 1652], maps25: [163, 163, 164] };
 
 async function opCached(path) {
   const hit = await caches.default.match(new Request('https://oddspapi.cache/' + path));
@@ -93,7 +93,7 @@ function opRow(name, a, c) {
 
 function opSummary(d) {
   const books = d.bookmakerOdds || {};
-  const out = { fixtureId: d.fixtureId, startTime: d.startTime, statusId: d.statusId, p1: d.participant1Name || null, p2: d.participant2Name || null, markets: {}, other: {} };
+  const out = { fixtureId: d.fixtureId, startTime: d.startTime, statusId: d.statusId, p1: d.participant1Name || null, p2: d.participant2Name || null, markets: {} };
   for (const [key, [mid, o1, o2]] of Object.entries(OP_MARKETS)) {
     const rows = [];
     for (const [name, b] of Object.entries(books)) {
@@ -103,21 +103,6 @@ function opSummary(d) {
     }
     if (rows.length) out.markets[key] = opAgg(rows);
   }
-  // every other two-way market by id (outcome ids in ascending order), for labelling once the ids are verified
-  const known = new Set(Object.values(OP_MARKETS).map(x => String(x[0])));
-  const byMid = {};
-  for (const [name, b] of Object.entries(books)) {
-    if (!b || b.suspended || !b.markets) continue;
-    for (const [mid, m] of Object.entries(b.markets)) {
-      if (known.has(mid) || !m || !m.outcomes) continue;
-      const oids = Object.keys(m.outcomes).sort((x, y) => Number(x) - Number(y));
-      if (oids.length !== 2) continue;
-      const r = opRow(name, opPrice(b, mid, oids[0]), opPrice(b, mid, oids[1]));
-      if (!r) continue;
-      (byMid[mid] = byMid[mid] || { o: oids, rows: [] }).rows.push(r);
-    }
-  }
-  Object.entries(byMid).slice(0, 80).forEach(([mid, x]) => { out.other[mid] = { o: x.o, ...opAgg(x.rows) }; });
   return out;
 }
 
