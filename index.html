@@ -110,6 +110,12 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
   border:1px solid var(--brd2);background:var(--surf2);color:var(--text);cursor:pointer;
 }
 .act-btn:hover{border-color:var(--accent)}
+.tip-box{border:1px dashed var(--brd2);border-radius:8px;padding:10px 12px;margin-bottom:14px}
+.tip-head{font-family:var(--mono);font-size:12px;color:var(--cyan);margin-bottom:4px}
+.tip-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.bm-link{display:inline-block;padding:6px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-family:var(--mono);font-size:12px;cursor:grab}
+.bet-badge{color:var(--yellow)}
+tr.bet-div td{font-family:var(--mono);font-size:11px;color:var(--yellow);border-top:2px solid var(--yellow);padding:8px 10px;background:rgba(255,215,64,.05)}
 .fix-inputs{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .mkt-tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .mkt-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
@@ -221,7 +227,7 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
     </div>
     <div>
       <div class="header-title">Dota 2 Match Analyzer</div>
-      <div class="header-sub">OPENDOTA EDGE ENGINE · v0.18</div>
+      <div class="header-sub">OPENDOTA EDGE ENGINE · v0.19</div>
     </div>
     <div class="lang-toggle">
       <button class="lang-btn active" id="btn-lang-cs" onclick="setLang('cs')">CS</button>
@@ -239,6 +245,16 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
   <div id="tab-odds">
     <div class="panel">
       <div class="sec-label" data-i18n="odds-title">Kurzy bookmakera</div>
+      <div class="tip-box">
+        <div class="tip-head" data-i18n="tip-title">Tipsport jedním kliknutím</div>
+        <div class="small" data-i18n="tip-howto"></div>
+        <div class="tip-row">
+          <a id="tip-bm" class="bm-link" href="#" onclick="return false">📌 Dota Analyzer</a>
+          <button class="act-btn" onclick="tipRawExport()" data-i18n="tip-raw-export">Stáhnout uložené kurzy (JSON)</button>
+          <span class="small" id="tip-raw-info"></span>
+        </div>
+        <div class="status-line" id="tip-status"></div>
+      </div>
       <div class="input-block">
         <label data-i18n="odds-paste-label">Vlož text zkopírovaný ze stránky bookmakera</label>
         <textarea id="odds-input" spellcheck="false" data-i18n-ph="odds-placeholder"></textarea>
@@ -369,7 +385,7 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
   <div class="data-quality" data-i18n="data-quality-text">
     Data: <a href="https://www.opendota.com" target="_blank">OpenDota API</a> (community-maintained, free tier).
   </div>
-  <div class="footer-version">DOTA 2 MATCH ANALYZER · v0.18 · SISTER TOOL TO CS2 TRADER DASHBOARD</div>
+  <div class="footer-version">DOTA 2 MATCH ANALYZER · v0.19 · SISTER TOOL TO CS2 TRADER DASHBOARD</div>
 </div>
 
 <script>
@@ -461,6 +477,17 @@ const TRANSLATIONS = {
     'pick-none':       'bez edge',
     'no-odds':         'bez kurzů',
     'row-wait':        'čeká...',
+    'row-nomodel':     'možná remíza (Bo2): model počítá jen se dvěma výsledky, bez modelu',
+    'tip-title':       'Tipsport jedním kliknutím',
+    'tip-howto':       'Přetáhni tlačítko na lištu záložek. Na tipsport.sk (nebo .cz) na záložku klikni: načte všechny zápasy Doty se všemi kurzy, otevře tento nástroj a model se spočítá sám. Na Tipsportu se jen čte, nic se nesází ani neklikne.',
+    'tip-raw-export':  'Stáhnout uložené kurzy (JSON)',
+    'tip-wait':        'Čekám na data ze záložky, kartu Tipsportu nech otevřenou...',
+    'tip-loaded':      'Z {host} načteno zápasů Doty: {n} z {of}, z toho už vsazeno: {b}. Počítám model...',
+    'tip-miss':        'Nenačteno (bez detailu nebo bez kurzu na vítěze): {l}',
+    'tip-bet-divider': '★ Na tyto zápasy máš už vsazeno',
+    'tip-tickets':     'tiketů: {n}',
+    'tip-raw-info':    'Uložené kurzy všech trhů: zápasů {m}, stavů {s}.',
+    'tip-raw-none':    'Zatím žádné uložené kurzy z Tipsportu.',
     'row-loading':     'počítám...',
     'row-noteam':      'tým nenalezen v OpenDota, zadej ID přes ⚙',
     'row-error':       'chyba: {msg}',
@@ -650,6 +677,17 @@ const TRANSLATIONS = {
     'pick-none':       'no edge',
     'no-odds':         'no odds',
     'row-wait':        'waiting...',
+    'row-nomodel':     'draw possible (Bo2): the model only knows two outcomes, no model',
+    'tip-title':       'Tipsport in one click',
+    'tip-howto':       'Drag the button to your bookmarks bar. On tipsport.sk (or .cz) click the bookmark: it reads every Dota match with all odds, opens this tool and the model runs by itself. It only reads Tipsport, nothing is bet or clicked.',
+    'tip-raw-export':  'Download stored odds (JSON)',
+    'tip-wait':        'Waiting for the data from the bookmark, keep the Tipsport tab open...',
+    'tip-loaded':      'Loaded Dota matches from {host}: {n} of {of}, already bet on: {b}. Running the model...',
+    'tip-miss':        'Not loaded (no detail or no winner odds): {l}',
+    'tip-bet-divider': '★ You already have a bet on these matches',
+    'tip-tickets':     'tickets: {n}',
+    'tip-raw-info':    'Stored odds of all markets: {m} matches, {s} snapshots.',
+    'tip-raw-none':    'No stored Tipsport odds yet.',
     'row-loading':     'computing...',
     'row-noteam':      'team not found in OpenDota, enter ID via ⚙',
     'row-error':       'error: {msg}',
@@ -1841,21 +1879,31 @@ async function runOddsAnalysis() {
   try { localStorage.setItem(ODDS_KEY, text); } catch {}
   const parsed = parseMulti(text);
   if (!parsed.length) { setStatusEl('status-odds', t('err-nothing'), 'err'); return; }
+  await runRows(parsed);
+}
 
+/** Analyse a list of parsed matches (pasted text or the Tipsport bookmark); the model itself is unchanged. */
+let _running = false, _runId = 0;
+async function runRows(parsed) {
+  const my = ++_runId;
   _odDown = false; _netFails = 0;
   rows = parsed.map(m => ({ ...m, status: 'wait', res: null, flags: [], saved: false, showFix: false, idA: null, idB: null, overrideA: null, overrideB: null }));
   recordSnapshots();
   renderTable();
   const btn = document.getElementById('btn-odds');
   btn.disabled = true;
+  _running = true;
   try {
     setStatusEl('status-odds', tf('status-parsed', { n: rows.length, k: rows.filter(r => r.oddsA).length }) + ' ' + t('status-teamlist'), '');
     const pool = await teamPool();
     if (!pool) setStatusEl('status-odds', t('status-teamlist-fail'), '');
     else if (_teamsFailed) setStatusEl('status-odds', t('status-teamlist-cache'), '');
-    for (let i = 0; i < rows.length; i++) {
-      setStatusEl('status-odds', tf('status-progress', { i: i + 1, n: rows.length, m: `${rows[i].a} vs ${rows[i].b}` }), '');
-      await analyzeRow(rows[i]);
+    const list = rows;
+    for (let i = 0; i < list.length; i++) {
+      if (rows !== list) return;                    // a newer list replaced this one
+      setStatusEl('status-odds', tf('status-progress', { i: i + 1, n: list.length, m: `${list[i].a} vs ${list[i].b}` }), '');
+      if (list[i].noModel) { list[i].status = 'nomodel'; renderTable(); continue; }
+      await analyzeRow(list[i]);
     }
     const thr = getMinEv();
     const v = rows.filter(r => r.reliable !== false && rowEdge(r)?.bestEv >= rowThr(r)).length;
@@ -1865,8 +1913,187 @@ async function runOddsAnalysis() {
     console.error(err);
     setStatusEl('status-odds', t('status-err') + err.message, 'err');
   } finally {
-    btn.disabled = false;
+    if (my === _runId) { btn.disabled = false; _running = false; }
   }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// TIPSPORT BOOKMARK: bm/tipsport.js reads the Dota 2 offer on tipsport.sk/.cz (read-only)
+// and sends it here; every match goes through the same analysis as pasted text.
+// ═══════════════════════════════════════════════════════════════════
+const TIP_APP_FALLBACK = 'https://palat-dota.palat-tomas.workers.dev';
+const TIP_ORIGIN_RE = /^https:\/\/(www\.)?tipsport\.(sk|cz)$/;
+let TIP_LAST = null;   // last cleaned load {at, host, n, m, miss}
+function tipOrigin() { return /^https?:/.test(location.origin) ? location.origin : TIP_APP_FALLBACK; }
+function tipBookmarkletHref() {
+  const code = `(()=>{const A='${tipOrigin()}';if(!/(^|\\.)tipsport\\.(sk|cz)$/.test(location.hostname)){alert('Dota Analyzer: spust na tipsport.sk nebo tipsport.cz');return;}`
+    + `const w=window.open(A+'/\\x23wait','_blank');window.__pd={A:A,w:w};const s=document.createElement('script');s.src=A+'/bm/tipsport.js?t='+Date.now();document.body.appendChild(s);})();`;
+  return 'javascript:' + encodeURIComponent(code);
+}
+const tipOdd = x => { const v = parseFloat(x); return isFinite(v) && v > 1 && v < 1000 ? Math.round(v * 1000) / 1000 : null; };
+const tipPair = p => Array.isArray(p) && tipOdd(p[0]) && tipOdd(p[1]) ? [tipOdd(p[0]), tipOdd(p[1])] : null;
+const tipOu = arr => Array.isArray(arr) ? arr.filter(r => Array.isArray(r) && isFinite(+r[0]) && tipOdd(r[1]) && tipOdd(r[2])).slice(0, 40).map(r => [+r[0], tipOdd(r[1]), tipOdd(r[2])]) : null;
+const tipB64Dec = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4))));
+
+/** Validate everything that came from the other page; only known fields, numbers and short texts are kept. */
+function tipClean(p) {
+  const clean = [];
+  for (const x of (p.m || []).slice(0, 300)) {
+    if (!x || !x.a || !x.b || !tipPair(x.w)) continue;
+    const m = { id: String(x.id).slice(0, 20), a: String(x.a).slice(0, 60), b: String(x.b).slice(0, 60), t: String(x.t || '').slice(0, 40),
+      bo: [1, 2, 3, 5].includes(+x.bo) ? +x.bo : 3, c: String(x.c || '').slice(0, 80), w: tipPair(x.w) };
+    if (tipOdd(x.draw)) m.draw = tipOdd(x.draw);
+    if (x.bet && (x.bet.s || +x.bet.n > 0)) m.bet = { s: !!x.bet.s, n: Math.max(0, Math.min(99, Math.round(+x.bet.n) || 0)) };
+    for (let k = 1; k <= 5; k++) {
+      ['m', 'fb'].forEach(f => { const v = tipPair(x[f + k]); if (v) m[f + k] = v; });
+      ['k', 'len'].forEach(f => { const v = tipOu(x[f + k]); if (v && v.length) m[f + k] = v; });
+      if (Array.isArray(x['kh' + k])) { const v = x['kh' + k].filter(r => Array.isArray(r) && isFinite(+r[0]) && tipOdd(r[1]) && tipOdd(r[2])).slice(0, 40).map(r => [+r[0], tipOdd(r[1]), tipOdd(r[2])]); if (v.length) m['kh' + k] = v; }
+    }
+    const tot = tipOu(x.tot); if (tot && tot.length) m.tot = tot;
+    if (Array.isArray(x.tm)) { const v = x.tm.filter(r => Array.isArray(r) && (r[0] === 'a' || r[0] === 'b') && isFinite(+r[1]) && tipOdd(r[2]) && tipOdd(r[3])).map(r => [r[0], +r[1], tipOdd(r[2]), tipOdd(r[3])]); if (v.length) m.tm = v; }
+    if (x.cs && typeof x.cs === 'object') { const cs = {}; Object.entries(x.cs).forEach(([k, v]) => { if (/^\d:\d$/.test(k) && tipOdd(v)) cs[k] = tipOdd(v); }); if (Object.keys(cs).length) m.cs = cs; }
+    clean.push(m);
+  }
+  // the same Tipsport match only once
+  const seen = new Set();
+  return clean.filter(m => !seen.has(m.id) && seen.add(m.id)).sort((a, b) => String(a.t).localeCompare(String(b.t)));
+}
+
+/** Tipsport prices of the other markets, pre-filled into the odds fields of the map and kills/length tabs. */
+function tipMo(m) {
+  const mo = {};
+  if (m.cs) Object.entries(m.cs).forEach(([k, v]) => { mo['cs' + k] = v; });
+  if (m.bo === 3) (m.tm || []).forEach(([side, l, u, o]) => {
+    if (l !== 0.5) return;
+    if (side === 'a') { mo['hA+1.5'] = o; mo['hB-1.5'] = u; } else { mo['hB+1.5'] = o; mo['hA-1.5'] = u; }
+  });
+  (m.tot || []).forEach(([l, u, o]) => { mo['o' + l] = o; mo['u' + l] = u; });
+  // the kills / length model is per map: the most balanced line of map 1 (map 2 if map 1 is not offered)
+  const main = arr => arr && arr.length ? [...arr].sort((x, y) => Math.abs(1 / x[1] - 1 / x[2]) - Math.abs(1 / y[1] - 1 / y[2]))[0] : null;
+  const k = main(m.k1 || m.k2); if (k) { mo.kL = k[0]; mo.kU = k[1]; mo.kO = k[2]; }
+  const d = main(m.len1 || m.len2); if (d) { mo.dL = d[0]; mo.dU = d[1]; mo.dO = d[2]; }
+  return mo;
+}
+
+function tipWhen(ts) {
+  const d = new Date(ts);
+  if (!isFinite(d)) return '';
+  return d.toLocaleString(_lang === 'en' ? 'en-GB' : 'cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+/** One Tipsport match in the same shape as a pasted row (parseMulti), plus the full Tipsport data in row.tip. */
+function tipRow(m) {
+  const start = Date.parse(m.t);
+  const row = { league: m.c, a: m.a, b: m.b, score: null, when: tipWhen(m.t), bo: m.bo, live: false,
+    oddsA: m.w[0], oddsB: m.w[1], books: [{ name: 'Tipsport', a: m.w[0], b: m.w[1] }], bestA: 'Tipsport', bestB: 'Tipsport',
+    namesA: [m.a], namesB: [m.b], tip: m, start: isFinite(start) ? start : null, bet: m.bet || null, mo: tipMo(m) };
+  if (m.bo === 2 || m.draw) row.noModel = true;    // a draw is possible: the two-way model does not apply
+  return row;
+}
+
+const isBet = r => !!(r && r.bet && (r.bet.s || r.bet.n > 0));
+function betBadge(r) {
+  if (!isBet(r)) return '';
+  return `<div class="small bet-badge">${r.bet.s ? '★ ' : ''}${r.bet.n ? esc(tf('tip-tickets', { n: r.bet.n })) : ''}</div>`;
+}
+const betDivider = cols => `<tr class="bet-div"><td colspan="${cols}">${esc(t('tip-bet-divider'))}</td></tr>`;
+/** Matches without a bet first, then a divider and the starred / ticketed ones. */
+function betSplit(view) { return [...view.filter(x => !isBet(x.r)), ...view.filter(x => isBet(x.r))]; }
+function tipOrdered(fn, cols) {
+  const ord = betSplit(rows.map((r, idx) => ({ r, idx })));
+  const fb = ord.findIndex(x => isBet(x.r));
+  return ord.map(({ r, idx }, vi) => (vi === fb ? betDivider(cols) : '') + fn(r, idx)).join('');
+}
+
+function tipMsg(msg, cls) { const el = document.getElementById('tip-status'); if (el) { el.textContent = msg; el.className = 'status-line' + (cls ? ' ' + cls : ''); } }
+
+async function tipReceive(p) {
+  const clean = tipClean(p);
+  const miss = (Array.isArray(p.miss) ? p.miss : []).slice(0, 40).map(x => String(x).slice(0, 80));
+  const total = isFinite(+p.n) && +p.n > 0 ? +p.n : clean.length + miss.length;
+  TIP_LAST = { at: String(p.at || new Date().toISOString()), host: String(p.host || 'tipsport').slice(0, 40), n: total, m: clean, miss };
+  tipDbSave(p).then(() => tipRawInfo()).catch(e => console.error('tipDbSave', e));
+  showTab('odds');
+  if (_mkt !== 'win') setMkt('win');
+  const nb = clean.filter(x => x.bet).length;
+  tipMsg(tf('tip-loaded', { n: clean.length, of: total, b: nb, host: TIP_LAST.host }) + (miss.length ? ' ' + tf('tip-miss', { l: miss.join(', ') }) : ''), miss.length ? 'err' : 'ok');
+  if (!clean.length) return;
+  try { await window._modelReady; } catch {}
+  await runRows(clean.map(tipRow));
+}
+
+function tipHandleHash() {
+  const h = location.hash || '';
+  let m;
+  const clear = () => { try { history.replaceState(null, '', location.pathname + location.search); } catch {} };
+  if ((m = h.match(/^#tip=([A-Za-z0-9_-]+)/))) {
+    clear();
+    try { const p = JSON.parse(tipB64Dec(m[1])); if (p && p.src === 'tipsport' && Array.isArray(p.m)) tipReceive(p); } catch (e) { console.error('tip hash', e); }
+  } else if (h === '#wait') {
+    clear(); showTab('odds'); tipMsg(t('tip-wait'));
+  }
+}
+window.addEventListener('hashchange', tipHandleHash);
+let _tipSeen = '';
+window.addEventListener('message', ev => {
+  const d = ev.data;
+  if (!d || d.type !== 'palat-dota-tip' || !TIP_ORIGIN_RE.test(ev.origin)) return;
+  const p = d.payload;
+  if (!p || p.src !== 'tipsport' || !Array.isArray(p.m)) return;
+  try { ev.source.postMessage({ type: 'palat-dota-ack' }, ev.origin); } catch {}
+  const key = String(p.host) + '|' + String(p.at);         // the sender repeats until it gets the ack
+  if (_tipSeen === key) return;
+  _tipSeen = key;
+  tipReceive(p);
+});
+
+// raw odds of every market, one snapshot per match and load when a price changed (IndexedDB, for later backtests)
+function tipDbOpen() {
+  return new Promise((res, rej) => {
+    const q = indexedDB.open('dota-tip-odds', 1);
+    q.onupgradeneeded = () => { const st = q.result.createObjectStore('snap', { keyPath: 'k' }); st.createIndex('id', 'id'); };
+    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+  });
+}
+async function tipDbAll() {
+  const db = await tipDbOpen();
+  try { return await new Promise((res, rej) => { const q = db.transaction('snap').objectStore('snap').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); }
+  finally { db.close(); }
+}
+async function tipDbSave(p) {
+  const items = (p.m || []).filter(x => x && x.id != null && Array.isArray(x.raw) && x.raw.length && JSON.stringify(x.raw).length < 60000);
+  if (!items.length) return 0;
+  const last = {};
+  (await tipDbAll()).forEach(r => { if (!last[r.id] || last[r.id].at < r.at) last[r.id] = r; });
+  const db = await tipDbOpen();
+  let n = 0;
+  try {
+    await new Promise((res, rej) => {
+      const tx = db.transaction('snap', 'readwrite'), st = tx.objectStore('snap');
+      for (const x of items) {
+        const id = String(x.id).slice(0, 20), at = String(p.at || new Date().toISOString()).slice(0, 40);
+        if (last[id] && JSON.stringify(last[id].raw) === JSON.stringify(x.raw)) continue;
+        st.put({ k: id + '|' + at, id, at, host: String(p.host || '').slice(0, 40), a: String(x.a).slice(0, 60), b: String(x.b).slice(0, 60),
+          t: String(x.t || '').slice(0, 40), bo: +x.bo || null, c: String(x.c || '').slice(0, 80), raw: x.raw });
+        n++;
+      }
+      tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+    });
+  } finally { db.close(); }
+  return n;
+}
+async function tipRawInfo() {
+  let txt = '';
+  try { const A = await tipDbAll(); txt = A.length ? tf('tip-raw-info', { m: new Set(A.map(x => x.id)).size, s: A.length }) : t('tip-raw-none'); } catch { txt = ''; }
+  const el = document.getElementById('tip-raw-info'); if (el) el.textContent = txt;
+}
+async function tipRawExport() {
+  const A = await tipDbAll();
+  const blob = new Blob([JSON.stringify(A)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'dota-tipsport-odds-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
 async function analyzeRow(row) {
@@ -2011,14 +2238,14 @@ function tierLabel(r) {
 function matchCellHtml(r) {
   const when = [r.live ? `<span class="badge-live">${tf('live-tag', { s: r.score ? r.score.join(':') : '' }).trim()}</span>` : esc(r.when), `Bo${r.bo}`].filter(Boolean).join(' · ');
   return `<div class="small">${esc(r.league)}</div><div class="t-name">${esc(r.a)}</div><div class="t-name">${esc(r.b)}</div><div class="small">${when}</div>`
-    + tierLabel(r) + (r.reliable === false ? `<div class="small" style="color:var(--yellow)">${t('mkt-lowdata')}</div>` : '');
+    + tierLabel(r) + betBadge(r) + (r.reliable === false ? `<div class="small" style="color:var(--yellow)">${t('mkt-lowdata')}</div>` : '');
 }
 
 function renderMapsTable() {
   const thr = getMinEv();
   document.getElementById('summary-line').innerHTML = t('mkt-maps-hint');
   const head = `<thead><tr><th>${t('th-match')}</th><th>${t('th-score')}</th><th>${t('th-hcp')}</th><th>${t('th-tot')}</th></tr></thead>`;
-  const body = rows.map((r, idx) => {
+  const rowHtml = (r, idx) => {
     if (!r.res) return `<tr><td>${matchCellHtml(r)}</td><td colspan="3" class="small">${t('mkt-need-run')}</td></tr>`;
     if (r.bo < 3) return `<tr><td>${matchCellHtml(r)}</td><td colspan="3" class="small">${t('mkt-bo1')}</td></tr>`;
     const [wa, wb] = r.score || [0, 0];
@@ -2028,7 +2255,8 @@ function renderMapsTable() {
     const hcp = mk.hcp.map(x => mktLine(`${nm(x.side)} ${x.h > 0 ? '+' : ''}${x.h}`, x.p, idx, x.key, r, thr)).join('');
     const tot = mk.tot.map(x => mktLine(`${x.over ? t('lbl-over') : t('lbl-under')} ${x.l}`, x.p, idx, x.key, r, thr)).join('');
     return `<tr><td>${matchCellHtml(r)}<div class="small">${t('lbl-permap')} ${pct(r.res.p1)}</div></td><td>${scores}</td><td>${hcp}</td><td>${tot}</td></tr>`;
-  }).join('');
+  };
+  const body = tipOrdered(rowHtml, 4);
   document.getElementById('odds-table').innerHTML = head + '<tbody>' + body + '</tbody>';
 }
 
@@ -2052,13 +2280,14 @@ function renderKdTable() {
     }
     return out;
   };
-  const body = rows.map((r, idx) => {
+  const rowHtml = (r, idx) => {
     if (!r.idA || !r.idB) return `<tr><td>${matchCellHtml(r)}</td><td colspan="2" class="small">${t('mkt-need-run')}</td></tr>`;
     const k = kdPredict(kd, r.idA, r.idB);
     const thin = Math.min(k.wA, k.wB) < 5;
     const warn = thin ? `<div class="small" style="color:var(--yellow)">${tf('kd-thin', { a: k.wA.toFixed(0), b: k.wB.toFixed(0) })}</div>` : '';
     return `<tr><td>${matchCellHtml(r)}${warn}</td><td>${block(idx, r, k.tot, k.sdTot, 'k', '', kd.q_tot)}</td><td>${block(idx, r, k.dur, k.sdDur, 'd', ' min', kd.q_dur)}</td></tr>`;
-  }).join('');
+  };
+  const body = tipOrdered(rowHtml, 3);
   document.getElementById('odds-table').innerHTML = head + '<tbody>' + body + '</tbody>';
 }
 
@@ -2076,6 +2305,8 @@ function renderTable() {
   if (document.getElementById('sort-mode').value === 'edge') {
     view.sort((x, y) => (y.e ? y.e.bestEv : -Infinity) - (x.e ? x.e.bestEv : -Infinity) || x.idx - y.idx);
   }
+  view = betSplit(view);
+  const firstBet = view.findIndex(x => isBet(x.r));
 
   const nOdds = rows.filter(r => r.oddsA).length;
   const nVal = view.filter(x => x.e && x.e.bestEv >= rowThr(x.r) && x.r.reliable !== false).length;
@@ -2091,7 +2322,7 @@ function renderTable() {
     <th>${t('th-book')}</th><th>${t('th-ev')}</th><th>${t('th-pick')}</th><th>${t('th-data')}</th><th></th>
   </tr></thead>`;
 
-  const body = view.map(({ r, idx, e }) => {
+  const body = view.map(({ r, idx, e }, vi) => {
     const isValue = e && e.bestEv >= rowThr(r) && r.reliable !== false;
     const unreliableEdge = e && e.bestEv >= thr && (r.reliable === false || e.bestEv < rowThr(r));
     const when = [r.live ? `<span class="badge-live">${tf('live-tag', { s: r.score ? r.score.join(':') : '' }).trim()}</span>` : esc(r.when), `Bo${r.bo}`].filter(Boolean).join(' · ');
@@ -2099,7 +2330,7 @@ function renderTable() {
       <div class="small">${esc(r.league)}</div>
       <div class="t-name">${esc(r.a)}</div>
       <div class="t-name">${esc(r.b)}</div>
-      <div class="small">${when}</div>${tierLabel(r)}`;
+      <div class="small">${when}</div>${tierLabel(r)}${betBadge(r)}`;
 
     let modelCell = '', fairCell = '', bookCell = '', evCell = '', pickCell = '', dataCell = '';
     if (r.status === 'done' && r.res) {
@@ -2128,6 +2359,7 @@ function renderTable() {
       const msg = r.status === 'loading' ? t('row-loading')
         : r.status === 'noteam' ? t('row-noteam')
         : r.status === 'nodata' ? t('row-nodata')
+        : r.status === 'nomodel' ? t('row-nomodel')
         : r.status === 'error' ? tf('row-error', { msg: esc(r.errMsg || '') })
         : t('row-wait');
       modelCell = `<span class="small">${msg}</span>`;
@@ -2150,7 +2382,7 @@ function renderTable() {
           <button class="act-btn" onclick="recalcRow(${idx})">${t('btn-recalc')}</button>
         </div></td></tr>` : '';
 
-    return `<tr class="${isValue ? 'value-row' : ''}">
+    return `${vi === firstBet ? betDivider(8) : ''}<tr class="${isValue ? 'value-row' : ''}">
       <td>${matchCell}</td><td>${modelCell}</td><td>${fairCell}</td><td>${bookCell}</td>
       <td>${evCell}</td><td>${pickCell}</td><td>${dataCell}</td><td>${acts}</td></tr>${fixRow}`;
   }).join('');
@@ -2181,7 +2413,8 @@ function saveRowObj(r) {
     p1: r.res.ps, pb: e ? rowProb(r) : null, basis: e ? pickBasis() : null, odds: e ? { a: r.oddsA, b: r.oddsB } : null,
     side: e ? e.side : null, ev: e ? e.bestEv : null, isPick: !!(e && e.bestEv >= rowThr(r) && r.reliable !== false), key: snapKey(r.a, r.b), tier: r.tier || null,
     live: !!r.live, model: r.res.pm ? 'players' : 'opendota',
-    books: r.books && r.books.length ? r.books : null, book: e && r.books && r.books.length ? (e.side === 'a' ? r.bestA : r.bestB) : null
+    books: r.books && r.books.length ? r.books : null, book: e && r.books && r.books.length ? (e.side === 'a' ? r.bestA : r.bestB) : null,
+    tipId: r.tip ? String(r.tip.id) : null, start: r.start || null
   });
   r.saved = ok;
 }
@@ -2414,8 +2647,10 @@ const HIST_DEDUP_MS = 3 * 86400e3;
 function findHistDup(hist, rec) {
   const pairId = (a, b) => (a && b ? [Number(a), Number(b)].sort((x, y) => x - y).join('-') : null);
   const id = pairId(rec.teamAId, rec.teamBId), key = snapKey(rec.teamAName, rec.teamBName);
+  // the same Tipsport match (its own id) is always one record
+  if (rec.tipId) { const same = hist.find(h => h.tipId && h.tipId === rec.tipId); if (same) return same.status === 'PENDING' ? same : null; }
   return hist.find(h => h.status === 'PENDING' && Math.abs(rec.timestamp - (h.lastSeen || h.timestamp)) < HIST_DEDUP_MS &&
-    ((id && pairId(h.teamAId, h.teamBId) === id) || snapKey(h.teamAName, h.teamBName) === key));
+    (!rec.tipId || !h.tipId) && ((id && pairId(h.teamAId, h.teamBId) === id) || snapKey(h.teamAName, h.teamBName) === key));
 }
 
 /** Turn a record to the team order of an existing one (bookmakers list home/away differently). */
@@ -2437,12 +2672,15 @@ function orientRec(rec, ref) {
 function saveToHistory(rec) {
   const hist = loadHistory();
   const now = Date.now();
+  if (rec.tipId && hist.some(h => h.tipId === rec.tipId && h.status !== 'PENDING')) return true;   // already settled
   const dup = findHistDup(hist, rec);
   if (dup) {
     const r = orientRec(rec, dup);
     dup.lastSeen = now;
     if (r.bo) dup.bo = r.bo;
     if (!dup.teamAId && r.teamAId) { dup.teamAId = r.teamAId; dup.teamBId = r.teamBId; }
+    if (r.tipId) dup.tipId = r.tipId;
+    if (r.start) dup.start = r.start;
     const keepOld = (dup.isPick && !r.isPick) || (dup.odds && !r.odds) || dup.closeManual;
     if (!keepOld && !(dup.isPick && r.isPick)) {
       Object.assign(dup, { timestamp: now, p1: r.p1, p2: 1 - r.p1, pb: r.pb ?? null, basis: r.basis || null, odds: r.odds || null,
@@ -2462,6 +2700,7 @@ function saveToHistory(rec) {
     p1: rec.p1, p2: 1 - rec.p1, pb: rec.pb ?? null, basis: rec.basis || null, odds: rec.odds || null,
     side: rec.side ?? null, ev: rec.ev ?? null, isPick: !!rec.isPick, live: !!rec.live, model: rec.model || null,
     books: rec.books || null, book: rec.book || null, tier: rec.tier || null,
+    tipId: rec.tipId || null, start: rec.start || null,
     close: null, status: 'PENDING', winner: null
   });
   return saveHistoryArr(hist);
@@ -2493,7 +2732,7 @@ async function autoResolveHistory(manual = false) {
   try {
     const now = Date.now();
     const todo = loadHistory().filter(r => r.status === 'PENDING' && r.teamAId && r.teamBId &&
-      now - r.timestamp > 20 * 60e3 && now - r.timestamp < 21 * 86400e3).slice(0, manual ? 25 : 8);
+      now - (r.start || r.timestamp) > 20 * 60e3 && now - r.timestamp < 21 * 86400e3).slice(0, manual ? 25 : 8);
     if (!todo.length) return 0;
     if (manual) setStatusEl('hist-status', t('hist-resolving'), '');
     for (const rec of todo) {
@@ -2501,7 +2740,8 @@ async function autoResolveHistory(manual = false) {
       _respCache.delete(path);
       let list;
       try { list = await odGet(path); } catch { continue; }
-      const from = rec.timestamp / 1000 - (rec.live ? 4 * 3600 : 1800);
+      // Tipsport matches: count from the listed start time, not from when the odds were loaded
+      const from = rec.start && !rec.live ? rec.start / 1000 - 1800 : rec.timestamp / 1000 - (rec.live ? 4 * 3600 : 1800);
       const maps = (list || []).filter(m => Number(m.opposing_team_id) === Number(rec.teamBId) && m.start_time >= from)
         .sort((x, y) => x.start_time - y.start_time);
       const need = Math.floor((rec.bo || 3) / 2) + 1;
@@ -2661,7 +2901,10 @@ try { dedupeHistory(); } catch (e) { console.error(e); }
 setTimeout(() => autoResolveHistory(), 8000);
 applyLang();
 renderModelStatus();
-autoLoadModel();
+window._modelReady = autoLoadModel();
+try { document.getElementById('tip-bm').href = tipBookmarkletHref(); } catch {}
+tipRawInfo();
+tipHandleHash();
 </script>
 </body>
 </html>
