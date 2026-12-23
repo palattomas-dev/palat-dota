@@ -115,6 +115,8 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
 .tip-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .bm-link{display:inline-block;padding:6px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-family:var(--mono);font-size:12px;cursor:grab}
 .bet-badge{color:var(--yellow)}
+.rep-det{width:100%;border-collapse:collapse;font-size:12px}
+.rep-det th,.rep-det td{padding:3px 8px;border-bottom:1px solid var(--brd);text-align:left}
 .op-sel{display:inline-flex;gap:4px;align-items:center;margin-top:4px;cursor:pointer}
 tr.bet-div td{font-family:var(--mono);font-size:11px;color:var(--yellow);border-top:2px solid var(--yellow);padding:8px 10px;background:rgba(255,215,64,.05)}
 .fix-inputs{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -307,6 +309,7 @@ tr.bet-div td{font-family:var(--mono);font-size:11px;color:var(--yellow);border-
         <button class="tab-btn active" id="mkt-btn-win" onclick="setMkt('win')" data-i18n="mkt-win">Vítěz zápasu</button>
         <button class="tab-btn" id="mkt-btn-maps" onclick="setMkt('maps')" data-i18n="mkt-maps">Handicap, mapy, přesný výsledek</button>
         <button class="tab-btn" id="mkt-btn-kd" onclick="setMkt('kd')" data-i18n="mkt-kd">Killy a délka mapy</button>
+        <button class="tab-btn" id="mkt-btn-rep" onclick="setMkt('rep')" data-i18n="mkt-rep">Všechny trhy Tipsportu</button>
       </div>
       <div class="summary-line" id="summary-line"></div>
       <div class="tbl-wrap"><table class="odds" id="odds-table"></table></div>
@@ -449,6 +452,48 @@ const TRANSLATIONS = {
     'mkt-win':         'Vítěz zápasu',
     'mkt-maps':        'Handicap, mapy, přesný výsledek',
     'mkt-kd':          'Killy a délka mapy',
+    'mkt-rep':         'Všechny trhy Tipsportu',
+    'rep-hint':        'Analýza dat, ne doporučení k sázce. Klik na zápas rozbalí všechny trhy. EV proti trhu je jen tam, kde je férová cena z OddsPapi.',
+    'rep-need-tip':    'Report je pro zápasy načtené záložkou z Tipsportu.',
+    'rep-excel':       'Export do Excelu',
+    'rep-th-odds':     'Tipsport (vítěz)',
+    'rep-th-fair':     'Férově',
+    'rep-th-best':     'Nejlepší EV proti trhu',
+    'rep-th-top3':     '3 nejpravděpodobnější',
+    'rep-nofair':      'bez férové ceny',
+    'rep-n':           'trhy: {n} výběrů',
+    'rep-mk':          'Trh',
+    'rep-sel':         'Výběr',
+    'rep-odd':         'Kurz',
+    'rep-evm':         'EV model',
+    'rep-src':         'Zdroj',
+    'rep-note':        'Dota 2 Match Analyzer, Tipsport. Analýza dat, ne doporučení k sázce. Vytvořeno:',
+    'rep-x-league':    'Soutěž',
+    'rep-x-start':     'Začátek',
+    'rep-x-oa':        'Kurz A',
+    'rep-x-ob':        'Kurz B',
+    'rep-x-fa':        'Férově A',
+    'rep-x-ma':        'Model A',
+    'rep-x-bet':       'Vsazeno',
+    'rep-x-prob':      'Pravděpodobnost',
+    'rep-x-s1':        'Přehled',
+    'rep-x-s2':        '3 nejpravděpodobnější',
+    'rep-x-s3':        'Všechny trhy',
+    'rep-xlsx-fail':   'Knihovnu pro Excel se nepodařilo načíst.',
+    'how-mkt':         'trh (OddsPapi)',
+    'how-model':       'jen model',
+    'how-thin':        'jen model, málo dat',
+    'how-none':        'bez modelu',
+    'mk-w':            'Vítěz zápasu',
+    'mk-map':          'Vítěz {n}. mapy',
+    'mk-tot':          'Počet map',
+    'mk-tm':           'Vyhrané mapy: {t}',
+    'mk-cs':           'Přesný výsledek',
+    'mk-kills':        'Killy v {n}. mapě',
+    'mk-len':          'Délka {n}. mapy',
+    'mk-kh':           'Handicap killů v {n}. mapě',
+    'mk-fb':           'First Blood v {n}. mapě',
+    'lbl-andmore':     'a více',
     'mkt-maps-hint':   'Pravděpodobnost a fair kurz z modelu (na mapu → série). Kurz bookmakera zapiš do políčka, EV se dopočítá. U LIVE zápasů se počítá s aktuálním skóre map. Model bere mapy jako nezávislé.',
     'mkt-need-run':    'nejdřív spusť Analyzovat kurzy',
     'mkt-bo1':         'Bo1: jen vítěz zápasu (změň formát přes ⚙ ID)',
@@ -667,6 +712,48 @@ const TRANSLATIONS = {
     'mkt-win':         'Match winner',
     'mkt-maps':        'Handicap, maps, correct score',
     'mkt-kd':          'Kills and map length',
+    'mkt-rep':         'All Tipsport markets',
+    'rep-hint':        'Data analysis, not betting advice. Click a match to show every market. EV vs market only where an OddsPapi fair price exists.',
+    'rep-need-tip':    'The report is for matches loaded from Tipsport with the bookmark.',
+    'rep-excel':       'Export to Excel',
+    'rep-th-odds':     'Tipsport (winner)',
+    'rep-th-fair':     'Fair',
+    'rep-th-best':     'Best EV vs market',
+    'rep-th-top3':     '3 most likely',
+    'rep-nofair':      'no fair price',
+    'rep-n':           'markets: {n} selections',
+    'rep-mk':          'Market',
+    'rep-sel':         'Selection',
+    'rep-odd':         'Odds',
+    'rep-evm':         'EV model',
+    'rep-src':         'Source',
+    'rep-note':        'Dota 2 Match Analyzer, Tipsport. Data analysis, not betting advice. Created:',
+    'rep-x-league':    'Competition',
+    'rep-x-start':     'Start',
+    'rep-x-oa':        'Odds A',
+    'rep-x-ob':        'Odds B',
+    'rep-x-fa':        'Fair A',
+    'rep-x-ma':        'Model A',
+    'rep-x-bet':       'Bet placed',
+    'rep-x-prob':      'Probability',
+    'rep-x-s1':        'Overview',
+    'rep-x-s2':        '3 most likely',
+    'rep-x-s3':        'All markets',
+    'rep-xlsx-fail':   'The Excel library could not be loaded.',
+    'how-mkt':         'market (OddsPapi)',
+    'how-model':       'model only',
+    'how-thin':        'model only, little data',
+    'how-none':        'no model',
+    'mk-w':            'Match winner',
+    'mk-map':          'Map {n} winner',
+    'mk-tot':          'Number of maps',
+    'mk-tm':           'Maps won: {t}',
+    'mk-cs':           'Correct score',
+    'mk-kills':        'Kills in map {n}',
+    'mk-len':          'Map {n} length',
+    'mk-kh':           'Kill handicap in map {n}',
+    'mk-fb':           'First Blood in map {n}',
+    'lbl-andmore':     'and more',
     'mkt-maps-hint':   'Probability and fair odds from the model (per map → series). Type the bookmaker odds into a field and EV is computed. LIVE matches use the current map score. The model treats maps as independent.',
     'mkt-need-run':    'run Analyze odds first',
     'mkt-bo1':         'Bo1: match winner only (change the format via ⚙ ID)',
@@ -2272,7 +2359,7 @@ async function opScan() {
       if (!sum.cached) calls++;
       const fair = opFair(sum, flip);
       r.op = { at: Date.now(), fid: f.id, flip, sum, fair };
-      if (fair) { r.fair = fair.p; r.fairSrc = fair.src; found++; saveRowObj(r); }
+      if (fair) { r.fair = fair.p; r.fairSrc = fair.src; found++; if (!OP_FAKE) saveRowObj(r); }   // fake prices never reach the history
       renderTable();
     }
     st(tf('op-done', { s: sel.length, f: found, x: nofix, c: calls }), 'ok');
@@ -2283,6 +2370,131 @@ async function opScan() {
     renderTable();
     opAccountLoad();
   }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// REPORT OF ALL TIPSPORT MARKETS (analysis of data, not betting advice)
+// Every selection: Tipsport odds, fair probability from the market (OddsPapi) where there is one,
+// model probability, EV vs market (main) and EV vs model (secondary), and where the number comes from.
+// ═══════════════════════════════════════════════════════════════════
+function repCompute(r) {
+  const m = r.tip;
+  if (!m) return null;
+  const out = [];
+  const add = (mk, sel, odd, model, fair, how) => {
+    if (!(odd > 1)) return;
+    out.push({ mk, sel, odd, model: model ?? null, fair: fair ?? null, how,
+      ev: fair != null ? odd * fair - 1 : null, evm: model != null ? odd * model - 1 : null });
+  };
+  const A = r.a, B = r.b;
+  const ok = r.status === 'done' && r.res && !r.noModel;
+  const ps = ok ? r.res.ps : null, p = ok ? r.res.p1 : null;
+  const hw = r.fair != null ? 'mkt' : ok ? 'model' : 'none';
+  add(t('mk-w'), A, m.w[0], ps, r.fair, hw);
+  add(t('mk-w'), B, m.w[1], ps != null ? 1 - ps : null, r.fair != null ? 1 - r.fair : null, hw);
+  const h3 = ok && r.bo === 3;
+  let q = [null, null, null], dist = null;
+  if (h3) {
+    const mom = seriesMom();
+    const pAB = p * (1 - mapP(p, 1, mom)), pBA = (1 - p) * mapP(p, 0, mom);
+    q = [p, p * mapP(p, 1, mom) + (1 - p) * mapP(p, 0, mom), (pAB * mapP(p, 0, mom) + pBA * mapP(p, 1, mom)) / (pAB + pBA)];
+    dist = {}; seriesDist(p, 0, 0, 3).forEach(x => { dist[x.k] = x.p; });
+  }
+  const hm = h3 ? 'model' : 'none';
+  [1, 2, 3].forEach(n => { const w = m['m' + n]; if (!w) return;
+    add(tf('mk-map', { n }), A, w[0], q[n - 1], null, hm); add(tf('mk-map', { n }), B, w[1], q[n - 1] != null ? 1 - q[n - 1] : null, null, hm); });
+  (m.tot || []).forEach(([l, u, o]) => {
+    const pOver = dist && l === 2.5 ? (dist['2:1'] || 0) + (dist['1:2'] || 0) : null;
+    add(t('mk-tot'), `${t('lbl-under')} ${l}`, u, pOver != null ? 1 - pOver : null, null, pOver != null ? 'model' : 'none');
+    add(t('mk-tot'), `${t('lbl-over')} ${l}`, o, pOver, null, pOver != null ? 'model' : 'none');
+  });
+  (m.tm || []).forEach(([side, l, u, o]) => {
+    const nm = side === 'a' ? A : B;
+    const pAny = dist && l === 0.5 ? 1 - (side === 'a' ? (dist['0:2'] || 0) : (dist['2:0'] || 0)) : null;
+    add(tf('mk-tm', { t: nm }), `${t('lbl-under')} ${l}`, u, pAny != null ? 1 - pAny : null, null, pAny != null ? 'model' : 'none');
+    add(tf('mk-tm', { t: nm }), `${t('lbl-over')} ${l}`, o, pAny, null, pAny != null ? 'model' : 'none');
+  });
+  if (m.cs) ['2:0', '2:1', '1:2', '0:2'].forEach(k => { if (m.cs[k]) add(t('mk-cs'), k, m.cs[k], dist ? dist[k] || 0 : null, null, dist ? 'model' : 'none'); });
+  // kills and map length: only the lines Tipsport lists; the model is per map
+  const kd = PLAYER_MODEL?.kd;
+  const k = ok && kd && r.idA && r.idB ? kdPredict(kd, r.idA, r.idB) : null;
+  const thin = k && Math.min(k.wA, k.wB) < 5;
+  const hk = k ? (thin ? 'thin' : 'model') : 'none';
+  [1, 2, 3].forEach(n => {
+    (m['k' + n] || []).forEach(([l, u, o]) => { const po = k ? pOverKd(kd.q_tot, k.tot, k.sdTot, l) : null;
+      add(tf('mk-kills', { n }), `${t('lbl-under')} ${l}`, u, po != null ? 1 - po : null, null, hk); add(tf('mk-kills', { n }), `${t('lbl-over')} ${l}`, o, po, null, hk); });
+    (m['len' + n] || []).forEach(([l, u, o]) => { const po = k ? pOverKd(kd.q_dur, k.dur, k.sdDur, l) : null; const mm = `${Math.floor(l)}:${String(Math.round((l % 1) * 60)).padStart(2, '0')}`;
+      add(tf('mk-len', { n }), `${t('lbl-under')} ${mm}`, u, po != null ? 1 - po : null, null, hk); add(tf('mk-len', { n }), `${mm} ${t('lbl-andmore')}`, o, po, null, hk); });
+    (m['kh' + n] || []).forEach(([h, oa, ob]) => { add(tf('mk-kh', { n }), `${A} ${h > 0 ? '+' : ''}${h}`, oa, null, null, 'none'); add(tf('mk-kh', { n }), `${B} ${-h > 0 ? '+' : ''}${-h}`, ob, null, null, 'none'); });
+    const fb = m['fb' + n]; if (fb) { add(tf('mk-fb', { n }), A, fb[0], null, null, 'none'); add(tf('mk-fb', { n }), B, fb[1], null, null, 'none'); }
+  });
+  const prob = x => x.fair ?? x.model;
+  const top3 = out.filter(x => prob(x) != null).sort((x, y) => prob(y) - prob(x) || x.odd - y.odd).slice(0, 3);
+  const withMkt = out.filter(x => x.ev != null);
+  const best = withMkt.length ? withMkt.reduce((a, b) => (b.ev > a.ev ? b : a)) : null;
+  return { sel: out, top3, best };
+}
+const repHow = how => t('how-' + how);
+const repPct = x => x == null ? '-' : (x * 100).toFixed(1) + '%';
+const repEv = (x, thr) => x == null ? '<span class="small">-</span>' : `<span class="${x >= thr ? 'ev-pos' : x > 0 ? 'ev-mid' : 'ev-neg'}">${evFmt(x)}</span>`;
+function repToggle(idx) { rows[idx].repOpen = !rows[idx].repOpen; renderTable(); }
+
+function renderRepTable() {
+  const thr = getMinEv();
+  const tipRows = rows.filter(r => r.tip);
+  document.getElementById('summary-line').innerHTML = tipRows.length
+    ? `${esc(t('rep-hint'))} <button class="act-btn" onclick="repExcel()">${t('rep-excel')}</button>`
+    : esc(t('rep-need-tip'));
+  const head = `<thead><tr><th>${t('th-match')}</th><th>${t('rep-th-odds')}</th><th>${t('rep-th-fair')}</th><th>${t('th-model')}</th><th>${t('rep-th-best')}</th><th>${t('rep-th-top3')}</th><th>${t('th-data')}</th></tr></thead>`;
+  const rowHtml = (r, idx) => {
+    if (!r.tip) return '';
+    const R = repCompute(r);
+    const top = R.top3.map(x => `<div class="small"><b>${esc(x.sel)}</b> · ${esc(x.mk)} @ ${x.odd.toFixed(2)} · ${repPct(x.fair ?? x.model)} <span style="color:var(--text3)">${esc(repHow(x.how))}</span></div>`).join('') || '<span class="small">-</span>';
+    const best = R.best ? `${repEv(R.best.ev, thr)}<div class="small">${esc(R.best.sel)} · ${esc(R.best.mk)} @ ${R.best.odd.toFixed(2)}</div>` : `<span class="small">${t('rep-nofair')}</span>`;
+    const model = r.res && !r.noModel ? `<div>${pct(r.res.ps)}</div><div>${pct(1 - r.res.ps)}</div>` : `<span class="small">${esc(r.status === 'nomodel' ? t('row-nomodel') : r.status === 'noteam' ? t('row-noteam') : '-')}</span>`;
+    const fair = r.fair != null ? `<div>${(1 / r.fair).toFixed(2)}</div><div>${(1 / (1 - r.fair)).toFixed(2)}</div><div class="small">${esc(r.fairSrc || '')}</div>` : `<span class="small">${t('rep-nofair')}</span>`;
+    const data = (r.flags || []).map(f => `<span class="flag ${f.bad ? 'bad' : f.good ? 'good' : ''}">${esc(tf(f.k, f.v))}</span>`).join('');
+    const main = `<tr class="rep-row" onclick="repToggle(${idx})" style="cursor:pointer"><td>${matchCellHtml(r)}<div class="small" style="color:var(--cyan)">${r.repOpen ? '▾' : '▸'} ${tf('rep-n', { n: R.sel.length })}</div></td>
+      <td><div>${m2(r.tip.w[0])}</div><div>${m2(r.tip.w[1])}</div></td><td>${fair}</td><td>${model}</td><td>${best}</td><td>${top}</td><td>${data}</td></tr>`;
+    if (!r.repOpen) return main;
+    const det = R.sel.map(x => `<tr><td>${esc(x.mk)}</td><td>${esc(x.sel)}</td><td>${x.odd.toFixed(2)}</td><td>${repPct(x.fair)}</td><td>${repPct(x.model)}</td><td>${repEv(x.ev, thr)}</td><td>${repEv(x.evm, thr)}</td><td class="small">${esc(repHow(x.how))}</td></tr>`).join('');
+    return main + `<tr class="fix-row"><td colspan="7"><table class="rep-det"><thead><tr><th>${t('rep-mk')}</th><th>${t('rep-sel')}</th><th>${t('rep-odd')}</th><th>${t('rep-th-fair')}</th><th>${t('th-model')}</th><th>${t('lbl-ev-mkt')}</th><th>${t('rep-evm')}</th><th>${t('rep-src')}</th></tr></thead><tbody>${det}</tbody></table></td></tr>`;
+  };
+  document.getElementById('odds-table').innerHTML = head + '<tbody>' + tipOrdered(rowHtml, 7) + '</tbody>';
+}
+const m2 = x => (x > 1 ? x.toFixed(2) : '-');
+
+// ── Excel export (SheetJS from cdnjs, loaded on first use) ──
+function repLoadXlsx() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('xlsx')); document.head.appendChild(s); });
+}
+async function repExcel() {
+  try { await repLoadXlsx(); } catch { setStatusEl('status-odds', t('rep-xlsx-fail'), 'err'); return; }
+  const ord = betSplit(rows.map((r, idx) => ({ r, idx }))).filter(x => x.r.tip);
+  const fb = ord.findIndex(x => isBet(x.r));
+  const r3 = x => x == null ? null : Math.round(x * 1000) / 1000;
+  const evp = x => x == null ? null : Math.round(x * 1000) / 10;
+  const nameOf = r => `${r.a} - ${r.b}`;
+  const note = [t('rep-note') + ' ' + new Date().toLocaleString(_lang === 'en' ? 'en-GB' : 'cs-CZ')];
+  const ov = [note, [], [t('th-match'), t('rep-x-league'), t('rep-x-start'), 'Bo', t('rep-x-oa'), t('rep-x-ob'), t('rep-x-fa'), t('rep-src'), t('rep-x-ma'), t('rep-th-best') + ' %', t('rep-sel'), t('rep-mk'), t('th-data'), t('rep-x-bet')]];
+  const tp = [note, [], [t('th-match'), '#', t('rep-mk'), t('rep-sel'), t('rep-odd'), t('rep-x-prob'), t('rep-src'), t('lbl-ev-mkt') + ' %', t('rep-evm') + ' %']];
+  const all = [note, [], [t('th-match'), t('rep-mk'), t('rep-sel'), t('rep-odd'), t('rep-th-fair'), t('th-model'), t('lbl-ev-mkt') + ' %', t('rep-evm') + ' %', t('rep-src')]];
+  ord.forEach(({ r }, i) => {
+    if (i === fb) { const d = [t('tip-bet-divider')]; ov.push([], d); tp.push([], d); all.push([], d); }
+    const R = repCompute(r);
+    const bet = isBet(r) ? `${r.bet.s ? '★' : ''}${r.bet.n ? ' ' + tf('tip-tickets', { n: r.bet.n }) : ''}`.trim() : '';
+    ov.push([nameOf(r), r.league, r.when, r.bo, r.tip.w[0], r.tip.w[1], r3(r.fair), r.fair != null ? r.fairSrc : '', r.res && !r.noModel ? r3(r.res.ps) : null,
+      R.best ? evp(R.best.ev) : null, R.best ? R.best.sel : '', R.best ? R.best.mk : '', (r.flags || []).map(f => tf(f.k, f.v)).join('; '), bet]);
+    R.top3.forEach((x, j) => tp.push([nameOf(r), j + 1, x.mk, x.sel, x.odd, r3(x.fair ?? x.model), repHow(x.how), evp(x.ev), evp(x.evm)]));
+    R.sel.forEach(x => all.push([nameOf(r), x.mk, x.sel, x.odd, r3(x.fair), r3(x.model), evp(x.ev), evp(x.evm), repHow(x.how)]));
+  });
+  const wb = XLSX.utils.book_new();
+  const sheet = (aoa, w) => { const s = XLSX.utils.aoa_to_sheet(aoa); s['!cols'] = w.map(x => ({ wch: x })); return s; };
+  XLSX.utils.book_append_sheet(wb, sheet(ov, [34, 22, 14, 4, 8, 8, 9, 16, 9, 10, 24, 18, 50, 12]), t('rep-x-s1').slice(0, 31));
+  XLSX.utils.book_append_sheet(wb, sheet(tp, [34, 3, 22, 24, 8, 10, 14, 10, 10]), t('rep-x-s2').slice(0, 31));
+  XLSX.utils.book_append_sheet(wb, sheet(all, [34, 22, 24, 8, 9, 9, 10, 10, 14]), t('rep-x-s3').slice(0, 31));
+  XLSX.writeFile(wb, 'dota-tipsport-report-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '.xlsx');
 }
 
 async function analyzeRow(row) {
@@ -2402,7 +2614,7 @@ function bookList(r, e) {
 let _mkt = 'win';
 function setMkt(m) {
   _mkt = m;
-  ['win', 'maps', 'kd'].forEach(x => document.getElementById('mkt-btn-' + x)?.classList.toggle('active', x === m));
+  ['win', 'maps', 'kd', 'rep'].forEach(x => document.getElementById('mkt-btn-' + x)?.classList.toggle('active', x === m));
   renderTable();
 }
 function setMo(idx, key, val) {
@@ -2485,7 +2697,7 @@ function renderTable() {
   opRenderPanel();
   if (_mkt !== 'win' && rows.length) {
     document.getElementById('odds-results').style.display = 'block';
-    return _mkt === 'maps' ? renderMapsTable() : renderKdTable();
+    return _mkt === 'maps' ? renderMapsTable() : _mkt === 'rep' ? renderRepTable() : renderKdTable();
   }
   const wrap = document.getElementById('odds-results');
   if (!rows.length) { wrap.style.display = 'none'; return; }
@@ -2873,7 +3085,7 @@ function saveToHistory(rec) {
     if (r.tipId) dup.tipId = r.tipId;
     if (r.start) dup.start = r.start;
     if (r.fair != null) { dup.fair = r.fair; dup.fairSrc = r.fairSrc || null; }
-    const keepOld = (dup.isPick && !r.isPick) || (dup.odds && !r.odds) || dup.closeManual;
+    const keepOld = (dup.isPick && !r.isPick) || (dup.odds && !r.odds) || dup.closeManual || (dup.start && now > dup.start);
     if (!keepOld && !(dup.isPick && r.isPick)) {
       Object.assign(dup, { timestamp: now, p1: r.p1, p2: 1 - r.p1, pb: r.pb ?? null, basis: r.basis || null, odds: r.odds || null,
         side: r.side ?? null, ev: r.ev ?? null, isPick: !!r.isPick, live: !!r.live, model: r.model || dup.model || null,
