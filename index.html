@@ -2458,7 +2458,7 @@ function renderRepTable() {
       <td><div>${m2(r.tip.w[0])}</div><div>${m2(r.tip.w[1])}</div></td><td>${fair}</td><td>${model}</td><td>${best}</td><td>${top}</td><td>${data}</td></tr>`;
     if (!r.repOpen) return main;
     const det = R.sel.map(x => `<tr><td>${esc(x.mk)}</td><td>${esc(x.sel)}</td><td>${x.odd.toFixed(2)}</td><td>${repPct(x.fair)}</td><td>${repPct(x.model)}</td><td>${repEv(x.ev, thr)}</td><td>${repEv(x.evm, thr)}</td><td class="small">${esc(repHow(x.how))}</td></tr>`).join('');
-    return main + `<tr class="fix-row"><td colspan="7"><table class="rep-det"><thead><tr><th>${t('rep-mk')}</th><th>${t('rep-sel')}</th><th>${t('rep-odd')}</th><th>${t('rep-th-fair')}</th><th>${t('th-model')}</th><th>${t('lbl-ev-mkt')}</th><th>${t('rep-evm')}</th><th>${t('rep-src')}</th></tr></thead><tbody>${det}</tbody></table></td></tr>`;
+    return main + `<tr class="fix-row"><td colspan="7"><table class="rep-det"><thead><tr><th>${t('rep-mk')}</th><th>${t('rep-sel')}</th><th>${t('rep-odd')}</th><th>${t('rep-th-fair')}</th><th>${t('th-model')}</th><th>EV ${t('lbl-ev-mkt')}</th><th>${t('rep-evm')}</th><th>${t('rep-src')}</th></tr></thead><tbody>${det}</tbody></table></td></tr>`;
   };
   document.getElementById('odds-table').innerHTML = head + '<tbody>' + tipOrdered(rowHtml, 7) + '</tbody>';
 }
@@ -2478,8 +2478,8 @@ async function repExcel() {
   const nameOf = r => `${r.a} - ${r.b}`;
   const note = [t('rep-note') + ' ' + new Date().toLocaleString(_lang === 'en' ? 'en-GB' : 'cs-CZ')];
   const ov = [note, [], [t('th-match'), t('rep-x-league'), t('rep-x-start'), 'Bo', t('rep-x-oa'), t('rep-x-ob'), t('rep-x-fa'), t('rep-src'), t('rep-x-ma'), t('rep-th-best') + ' %', t('rep-sel'), t('rep-mk'), t('th-data'), t('rep-x-bet')]];
-  const tp = [note, [], [t('th-match'), '#', t('rep-mk'), t('rep-sel'), t('rep-odd'), t('rep-x-prob'), t('rep-src'), t('lbl-ev-mkt') + ' %', t('rep-evm') + ' %']];
-  const all = [note, [], [t('th-match'), t('rep-mk'), t('rep-sel'), t('rep-odd'), t('rep-th-fair'), t('th-model'), t('lbl-ev-mkt') + ' %', t('rep-evm') + ' %', t('rep-src')]];
+  const tp = [note, [], [t('th-match'), '#', t('rep-mk'), t('rep-sel'), t('rep-odd'), t('rep-x-prob'), t('rep-src'), 'EV ' + t('lbl-ev-mkt') + ' %', t('rep-evm') + ' %']];
+  const all = [note, [], [t('th-match'), t('rep-mk'), t('rep-sel'), t('rep-odd'), t('rep-th-fair'), t('th-model'), 'EV ' + t('lbl-ev-mkt') + ' %', t('rep-evm') + ' %', t('rep-src')]];
   ord.forEach(({ r }, i) => {
     if (i === fb) { const d = [t('tip-bet-divider')]; ov.push([], d); tp.push([], d); all.push([], d); }
     const R = repCompute(r);
