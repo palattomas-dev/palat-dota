@@ -115,6 +115,7 @@ tr.fix-row td{background:var(--surf2);line-height:1.5}
 .tip-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .bm-link{display:inline-block;padding:6px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-family:var(--mono);font-size:12px;cursor:grab}
 .bet-badge{color:var(--yellow)}
+.op-sel{display:inline-flex;gap:4px;align-items:center;margin-top:4px;cursor:pointer}
 tr.bet-div td{font-family:var(--mono);font-size:11px;color:var(--yellow);border-top:2px solid var(--yellow);padding:8px 10px;background:rgba(255,215,64,.05)}
 .fix-inputs{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .mkt-tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
@@ -254,6 +255,7 @@ tr.bet-div td{font-family:var(--mono);font-size:11px;color:var(--yellow);border-
           <span class="small" id="tip-raw-info"></span>
         </div>
         <div class="status-line" id="tip-status"></div>
+        <div id="op-panel"></div>
       </div>
       <div class="input-block">
         <label data-i18n="odds-paste-label">Vlož text zkopírovaný ze stránky bookmakera</label>
@@ -488,6 +490,24 @@ const TRANSLATIONS = {
     'tip-tickets':     'tiketů: {n}',
     'tip-raw-info':    'Uložené kurzy všech trhů: zápasů {m}, stavů {s}.',
     'tip-raw-none':    'Zatím žádné uložené kurzy z Tipsportu.',
+    'op-btn':          'Férová cena z OddsPapi: {n} zápasů, nejvýš {c} volání',
+    'op-confirm':      'Ano, načíst ({c} volání)',
+    'op-cancel':       'Zrušit',
+    'op-quota':        'Kvóta OddsPapi (společná s Veto Predictorem): zbývá {left} z {limit} volání tento měsíc.',
+    'op-hint':         'Předvybrané jsou zápasy bez sázky a bez příznaku málo dat. Zaškrtnutím u zápasu výběr změníš. 1 volání stojí seznam zápasů a 1 každý nalezený zápas; co je v mezipaměti (3 min, seznam 30 min), nic nestojí.',
+    'op-none':         'Není vybraný žádný zápas (nebo mají čerstvou cenu).',
+    'op-fixtures':     'Načítám seznam zápasů z OddsPapi...',
+    'op-progress':     'OddsPapi: {m} (zatím volání: {c})',
+    'op-done':         'Hotovo: vybráno {s}, férová cena u {f}, OddsPapi nezná {x}. Spotřebováno volání: {c}.',
+    'op-floor':        'OddsPapi zastaveno: zbývá jen {n} volání, nechávám je pro Veto Predictor.',
+    'op-nokey':        'Ve Workeru zatím není klíč OddsPapi (tajná proměnná ODDSPAPI_KEY).',
+    'op-fake':         'TEST: falešná data, žádné volání',
+    'op-miss':         'v OddsPapi nenalezen',
+    'op-err':          'chyba OddsPapi',
+    'op-nowin':        'bez ceny na vítěze',
+    'op-fair':         'Férově ({src}):',
+    'lbl-ev-mkt':      'proti trhu',
+    'lbl-ev-model':    'EV model:',
     'row-loading':     'počítám...',
     'row-noteam':      'tým nenalezen v OpenDota, zadej ID přes ⚙',
     'row-error':       'chyba: {msg}',
@@ -688,6 +708,24 @@ const TRANSLATIONS = {
     'tip-tickets':     'tickets: {n}',
     'tip-raw-info':    'Stored odds of all markets: {m} matches, {s} snapshots.',
     'tip-raw-none':    'No stored Tipsport odds yet.',
+    'op-btn':          'Fair price from OddsPapi: {n} matches, at most {c} calls',
+    'op-confirm':      'Yes, load ({c} calls)',
+    'op-cancel':       'Cancel',
+    'op-quota':        'OddsPapi quota (shared with the Veto Predictor): {left} of {limit} calls left this month.',
+    'op-hint':         'Preselected: matches without a bet and without a low-data flag. Tick a match to change the selection. The match list costs 1 call and each found match 1; anything cached (3 min, list 30 min) is free.',
+    'op-none':         'No match selected (or they have a fresh price).',
+    'op-fixtures':     'Loading the OddsPapi match list...',
+    'op-progress':     'OddsPapi: {m} (calls so far: {c})',
+    'op-done':         'Done: {s} selected, fair price for {f}, not in OddsPapi {x}. Calls used: {c}.',
+    'op-floor':        'OddsPapi stopped: only {n} calls left, keeping them for the Veto Predictor.',
+    'op-nokey':        'The Worker has no OddsPapi key yet (secret ODDSPAPI_KEY).',
+    'op-fake':         'TEST: fake data, no calls',
+    'op-miss':         'not in OddsPapi',
+    'op-err':          'OddsPapi error',
+    'op-nowin':        'no winner price',
+    'op-fair':         'Fair ({src}):',
+    'lbl-ev-mkt':      'vs market',
+    'lbl-ev-model':    'EV model:',
     'row-loading':     'computing...',
     'row-noteam':      'team not found in OpenDota, enter ID via ⚙',
     'row-error':       'error: {msg}',
@@ -2019,7 +2057,13 @@ async function tipReceive(p) {
   tipMsg(tf('tip-loaded', { n: clean.length, of: total, b: nb, host: TIP_LAST.host }) + (miss.length ? ' ' + tf('tip-miss', { l: miss.join(', ') }) : ''), miss.length ? 'err' : 'ok');
   if (!clean.length) return;
   try { await window._modelReady; } catch {}
+  _opConfirm = false; _opMsg = ['', ''];
+  const id0 = _runId + 1;
   await runRows(clean.map(tipRow));
+  if (_runId !== id0) return;            // a newer list replaced this one
+  rows.forEach(r => { r.opSel = opDefaultSel(r); });
+  renderTable();
+  opAccountLoad();                       // free, shows the quota next to the button
 }
 
 function tipHandleHash() {
@@ -2095,6 +2139,150 @@ async function tipRawExport() {
   a.download = 'dota-tipsport-odds-' + new Date().toISOString().slice(0, 10) + '.json';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// FAIR PRICE FROM ODDSPAPI (Worker /odds/, key only in the Worker). Never runs by itself: the button shows
+// the most it can cost first. The quota is shared with the Veto Predictor.
+// Test mode without any call: add ?opfake=1 to the address.
+// ═══════════════════════════════════════════════════════════════════
+const OP_FAKE = /[?&]opfake=1\b/.test(location.search);
+let OP_ACC = null;          // {limit, used, floor} or {error}
+let _opConfirm = false, _opBusy = false, _opMsg = ['', ''];
+const _opFakeSeen = {};
+function opFake(path) {
+  // synthetic answers in the Worker's format, built from the loaded rows (orientation swapped on every 2nd match)
+  const now = Date.now();
+  const cached = !!(_opFakeSeen[path] && now - _opFakeSeen[path] < (path.startsWith('/odds/fixtures') ? 1800e3 : 180e3));
+  if (!cached) _opFakeSeen[path] = now;
+  if (path === '/odds/account') return { limit: 250, used: 205, floor: 10, fake: true };
+  if (path.startsWith('/odds/fixtures')) return { cached, fake: true, fixtures: rows.filter(r => r.tip).map((r, i) => ({ id: 'idFAKE' + r.tip.id, start: r.tip.t, status: 'Pre-Game',
+    hasOdds: i % 5 !== 4, pinnacle: i % 3 !== 2, t1: i % 2 ? r.b : r.a, t2: i % 2 ? r.a : r.b, tour: r.league })) };
+  const m = path.match(/^\/odds\/fixture\/idFAKE(.+)$/);
+  const r = m && rows.find(x => x.tip && String(x.tip.id) === m[1]);
+  if (!r) return { error: 'not found' };
+  const i = rows.indexOf(r), flip = i % 2 === 1;
+  const nvA = (1 / r.oddsA) / (1 / r.oddsA + 1 / r.oddsB), pA = Math.min(0.97, Math.max(0.03, nvA + (i % 4 - 1.5) * 0.015));
+  const p1 = flip ? 1 - pA : pA, pr = (p, mg) => Math.round(100 / (p * (1 + mg))) / 100;
+  const sharp = {};
+  if (i % 3 !== 2) sharp.pinnacle = { p1, odds1: pr(p1, 0.025), odds2: pr(1 - p1, 0.025) };
+  else { sharp.kalshi = { p1: p1 + 0.01, odds1: pr(p1 + 0.01, 0.02), odds2: pr(0.99 - p1, 0.02) }; }
+  return { cached, fake: true, fixtureId: 'idFAKE' + r.tip.id, startTime: r.tip.t, markets: { winner: { n: 4, p1Median: p1 - 0.005, sharp, best1: pr(p1, 0.04), best2: pr(1 - p1, 0.04) } }, other: {} };
+}
+async function opGet(path) {
+  if (OP_FAKE) { await new Promise(r => setTimeout(r, 120)); const d = opFake(path); if (d.error) throw new Error(d.error); return d; }
+  for (let k = 0; k < 3; k++) {
+    const res = await fetch(path, { headers: { 'X-Palat-Dota': '1' }, cache: 'no-store' });
+    if (res.status === 429) {
+      const j = await res.json().catch(() => ({}));
+      if (j.error === 'quota floor') throw new Error(tf('op-floor', { n: j.left ?? '?' }));
+      await new Promise(r => setTimeout(r, 1500 * (k + 1))); continue;
+    }
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error === 'no key' ? t('op-nokey') : (j.error || ('HTTP ' + res.status)));
+    return j;
+  }
+  throw new Error('HTTP 429');
+}
+async function opAccountLoad() {
+  try { OP_ACC = await opGet('/odds/account'); } catch (e) { OP_ACC = { error: e.message }; }
+  opRenderPanel();
+}
+
+const opSame = (x, y) => { const a = coreName(x) || normName(x), b = coreName(y) || normName(y);
+  return !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 4 && (a.includes(b) || b.includes(a)))); };
+/** Default selection: upcoming matches without a bet whose model has no low-data flag. */
+function opDefaultSel(r) { return !!r.tip && !isBet(r) && r.status === 'done' && r.reliable !== false && (!r.start || r.start > Date.now()); }
+const opFresh = r => r.op && r.op.at && Date.now() - r.op.at < 180e3;
+function opPlan() {
+  const sel = rows.filter(r => r.tip && r.opSel);
+  const need = sel.filter(r => !opFresh(r));
+  return { sel: sel.length, calls: need.length ? need.length + 1 : 0 };
+}
+function opToggle(idx, on) { rows[idx].opSel = !!on; _opConfirm = false; opRenderPanel(); }
+
+function opRenderPanel() {
+  const el = document.getElementById('op-panel');
+  if (!el) return;
+  if (!rows.some(r => r.tip)) { el.innerHTML = ''; return; }
+  const pl = opPlan();
+  const acc = OP_ACC && !OP_ACC.error && OP_ACC.limit != null ? tf('op-quota', { left: OP_ACC.limit - OP_ACC.used, limit: OP_ACC.limit }) : OP_ACC && OP_ACC.error ? esc(OP_ACC.error) : '';
+  const btn = _opConfirm
+    ? `<button class="act-btn" onclick="opScan()" ${_opBusy ? 'disabled' : ''}>${esc(tf('op-confirm', { c: pl.calls }))}</button> <button class="act-btn" onclick="_opConfirm=false;opRenderPanel()">${t('op-cancel')}</button>`
+    : `<button class="act-btn" onclick="_opConfirm=true;opAccountLoad()" ${pl.sel && !_opBusy ? '' : 'disabled'}>${esc(tf('op-btn', { n: pl.sel, c: pl.calls }))}</button>`;
+  el.innerHTML = `<div class="tip-row">${btn}<span class="small">${acc}${OP_FAKE ? ' · <b style="color:var(--yellow)">' + esc(t('op-fake')) + '</b>' : ''}</span></div>`
+    + `<div class="small">${t('op-hint')}</div><div class="status-line${_opMsg[1] ? ' ' + _opMsg[1] : ''}" id="op-status">${esc(_opMsg[0])}</div>`;
+}
+
+/** Fair probability of team a (Tipsport order) from a fixture summary: Pinnacle no-vig, else mean of median, Kalshi, Polymarket. */
+function opFair(sum, flip) {
+  const w = sum && sum.markets && sum.markets.winner;
+  if (!w) return null;
+  let p, src;
+  if (w.sharp && w.sharp.pinnacle) { p = w.sharp.pinnacle.p1; src = 'Pinnacle'; }
+  else {
+    const xs = [['medián', w.p1Median], ['Kalshi', w.sharp?.kalshi?.p1], ['Polymarket', w.sharp?.polymarket?.p1]].filter(x => x[1] > 0 && x[1] < 1);
+    if (!xs.length) return null;
+    p = xs.reduce((s, x) => s + x[1], 0) / xs.length; src = xs.map(x => x[0]).join(' + ');
+  }
+  return { p: flip ? 1 - p : p, src, n: w.n };
+}
+
+function opCheck(r, idx) {
+  if (!r.tip) return '';
+  const st = r.op ? (r.op.miss ? t('op-miss') : r.op.err ? t('op-err') : r.fair != null ? '✓' : t('op-nowin')) : '';
+  return `<label class="small op-sel"><input type="checkbox" ${r.opSel ? 'checked' : ''} onchange="opToggle(${idx}, this.checked)"> OddsPapi</label>${st ? ` <span class="small">${esc(st)}</span>` : ''}`;
+}
+/** Fair odds line under the bookmaker cell (in Tipsport team order). */
+function opFairHtml(r) {
+  if (r.fair == null) return '';
+  return `<div class="small" style="color:var(--cyan);margin-top:4px">${esc(tf('op-fair', { src: r.fairSrc || '' }))} ${(1 / r.fair).toFixed(2)} / ${(1 / (1 - r.fair)).toFixed(2)}</div>`;
+}
+/** EV against the market (main) and against the model (secondary). */
+function opEvHtml(r, evCls) {
+  const ea = r.oddsA * r.fair - 1, eb = r.oddsB * (1 - r.fair) - 1;
+  const ma = r.oddsA * r.res.ps - 1, mb = r.oddsB * (1 - r.res.ps) - 1;
+  return `<div class="${evCls(ea)}">${evFmt(ea)} <span class="small">${t('lbl-ev-mkt')}</span></div><div class="${evCls(eb)}">${evFmt(eb)} <span class="small">${t('lbl-ev-mkt')}</span></div>`
+    + `<div class="small" style="margin-top:4px">${t('lbl-ev-model')} ${evFmt(ma)} / ${evFmt(mb)}</div>`;
+}
+
+async function opScan() {
+  if (_opBusy) return;
+  const sel = rows.filter(r => r.tip && r.opSel && !opFresh(r));
+  _opBusy = true; _opConfirm = false; opRenderPanel();
+  const st = (m, c) => { _opMsg = [m, c || '']; const e = document.getElementById('op-status'); if (e) { e.textContent = m; e.className = 'status-line' + (c ? ' ' + c : ''); } };
+  let calls = 0, found = 0, nofix = 0;
+  try {
+    if (!sel.length) { st(t('op-none')); return; }
+    const ts = sel.map(r => r.start || Date.now());
+    const day = x => new Date(x).toISOString().slice(0, 10);
+    const from = day(Math.min(...ts) - 864e5), to = day(Math.min(Math.max(...ts) + 864e5, Math.min(...ts) + 8 * 864e5));
+    st(t('op-fixtures'));
+    const fx = await opGet(`/odds/fixtures?from=${from}&to=${to}`);
+    if (!fx.cached) calls++;
+    for (const r of sel) {
+      const near = f => !r.start || !f.start || Math.abs(Date.parse(f.start) - r.start) < 36 * 3600e3;
+      const f = (fx.fixtures || []).find(f => near(f) && ((opSame(f.t1, r.a) && opSame(f.t2, r.b)) || (opSame(f.t1, r.b) && opSame(f.t2, r.a))));
+      if (!f) { r.op = { at: Date.now(), miss: true }; nofix++; continue; }
+      const flip = opSame(f.t1, r.b) && opSame(f.t2, r.a) && !(opSame(f.t1, r.a) && opSame(f.t2, r.b));
+      st(tf('op-progress', { m: `${r.a} vs ${r.b}`, c: calls }));
+      let sum;
+      try { sum = await opGet(`/odds/fixture/${encodeURIComponent(f.id)}`); }
+      catch (e) { r.op = { at: Date.now(), err: e.message, fid: f.id }; if (/quota|kvót/i.test(e.message)) throw e; continue; }
+      if (!sum.cached) calls++;
+      const fair = opFair(sum, flip);
+      r.op = { at: Date.now(), fid: f.id, flip, sum, fair };
+      if (fair) { r.fair = fair.p; r.fairSrc = fair.src; found++; saveRowObj(r); }
+      renderTable();
+    }
+    st(tf('op-done', { s: sel.length, f: found, x: nofix, c: calls }), 'ok');
+  } catch (e) {
+    st(t('status-err') + e.message, 'err');
+  } finally {
+    _opBusy = false;
+    renderTable();
+    opAccountLoad();
+  }
 }
 
 async function analyzeRow(row) {
@@ -2179,7 +2367,8 @@ const pickBasis = () => document.getElementById('pick-basis')?.value || 'blend';
 function rowProb(r) {
   if (!r.res) return null;
   if (pickBasis() === 'model') return r.res.ps;
-  const q = marketNv(r.books, r.oddsA, r.oddsB);
+  // market part: the OddsPapi fair price when loaded (Tipsport alone would be compared with itself)
+  const q = r.fair != null ? r.fair : marketNv(r.books, r.oddsA, r.oddsB);
   return q == null ? r.res.ps : blendP(r.res.ps, q);
 }
 function rowEdge(r) {
@@ -2293,6 +2482,7 @@ function renderKdTable() {
 }
 
 function renderTable() {
+  opRenderPanel();
   if (_mkt !== 'win' && rows.length) {
     document.getElementById('odds-results').style.display = 'block';
     return _mkt === 'maps' ? renderMapsTable() : renderKdTable();
@@ -2331,7 +2521,7 @@ function renderTable() {
       <div class="small">${esc(r.league)}</div>
       <div class="t-name">${esc(r.a)}</div>
       <div class="t-name">${esc(r.b)}</div>
-      <div class="small">${when}</div>${tierLabel(r)}${betBadge(r)}`;
+      <div class="small">${when}</div>${tierLabel(r)}${betBadge(r)}${opCheck(r, idx)}`;
 
     let modelCell = '', fairCell = '', bookCell = '', evCell = '', pickCell = '', dataCell = '';
     if (r.status === 'done' && r.res) {
@@ -2341,8 +2531,8 @@ function renderTable() {
                    <div><span class="t-name">${pct(1 - ps)}</span>${e ? ` <span class="small">${t('lbl-nv')} ${pct(e.nvB)}</span>` : ''}${showB ? ` <span class="small">${t('lbl-blend')} ${pct(1 - pb)}</span>` : ''}</div>`;
       fairCell = `<div>${(1 / pb).toFixed(2)}</div><div>${(1 / (1 - pb)).toFixed(2)}</div>`;
       if (e) {
-        bookCell = `<div>${r.oddsA.toFixed(2)}</div><div>${r.oddsB.toFixed(2)}</div>` + bookList(r, e) + moveHtml(r);
-        evCell = `<div class="${evCls(e.evA)}">${evFmt(e.evA)}</div><div class="${evCls(e.evB)}">${evFmt(e.evB)}</div>`;
+        bookCell = `<div>${r.oddsA.toFixed(2)}</div><div>${r.oddsB.toFixed(2)}</div>` + bookList(r, e) + moveHtml(r) + opFairHtml(r);
+        evCell = r.fair != null ? opEvHtml(r, evCls) : `<div class="${evCls(e.evA)}">${evFmt(e.evA)}</div><div class="${evCls(e.evB)}">${evFmt(e.evB)}</div>`;
         if (isValue) {
           const nm = e.side === 'a' ? r.a : r.b;
           const od = e.side === 'a' ? r.oddsA : r.oddsB;
@@ -2415,7 +2605,7 @@ function saveRowObj(r) {
     side: e ? e.side : null, ev: e ? e.bestEv : null, isPick: !!(e && e.bestEv >= rowThr(r) && r.reliable !== false), key: snapKey(r.a, r.b), tier: r.tier || null,
     live: !!r.live, model: r.res.pm ? 'players' : 'opendota',
     books: r.books && r.books.length ? r.books : null, book: e && r.books && r.books.length ? (e.side === 'a' ? r.bestA : r.bestB) : null,
-    tipId: r.tip ? String(r.tip.id) : null, start: r.start || null
+    tipId: r.tip ? String(r.tip.id) : null, start: r.start || null, fair: r.fair ?? null, fairSrc: r.fair != null ? r.fairSrc : null
   });
   r.saved = ok;
 }
@@ -2661,7 +2851,7 @@ function orientRec(rec, ref) {
   if (!swapped) return rec;
   const fl = o => (o ? { ...o, a: o.b, b: o.a } : o);
   return { ...rec, teamAId: rec.teamBId, teamBId: rec.teamAId, teamAName: rec.teamBName, teamBName: rec.teamAName,
-    p1: 1 - rec.p1, pb: rec.pb != null ? 1 - rec.pb : rec.pb, odds: fl(rec.odds), side: rec.side ? (rec.side === 'a' ? 'b' : 'a') : rec.side,
+    p1: 1 - rec.p1, pb: rec.pb != null ? 1 - rec.pb : rec.pb, fair: rec.fair != null ? 1 - rec.fair : rec.fair, odds: fl(rec.odds), side: rec.side ? (rec.side === 'a' ? 'b' : 'a') : rec.side,
     books: rec.books ? rec.books.map(fl) : rec.books };
 }
 
@@ -2682,6 +2872,7 @@ function saveToHistory(rec) {
     if (!dup.teamAId && r.teamAId) { dup.teamAId = r.teamAId; dup.teamBId = r.teamBId; }
     if (r.tipId) dup.tipId = r.tipId;
     if (r.start) dup.start = r.start;
+    if (r.fair != null) { dup.fair = r.fair; dup.fairSrc = r.fairSrc || null; }
     const keepOld = (dup.isPick && !r.isPick) || (dup.odds && !r.odds) || dup.closeManual;
     if (!keepOld && !(dup.isPick && r.isPick)) {
       Object.assign(dup, { timestamp: now, p1: r.p1, p2: 1 - r.p1, pb: r.pb ?? null, basis: r.basis || null, odds: r.odds || null,
@@ -2701,7 +2892,7 @@ function saveToHistory(rec) {
     p1: rec.p1, p2: 1 - rec.p1, pb: rec.pb ?? null, basis: rec.basis || null, odds: rec.odds || null,
     side: rec.side ?? null, ev: rec.ev ?? null, isPick: !!rec.isPick, live: !!rec.live, model: rec.model || null,
     books: rec.books || null, book: rec.book || null, tier: rec.tier || null,
-    tipId: rec.tipId || null, start: rec.start || null,
+    tipId: rec.tipId || null, start: rec.start || null, fair: rec.fair ?? null, fairSrc: rec.fairSrc || null,
     close: null, status: 'PENDING', winner: null
   });
   return saveHistoryArr(hist);
