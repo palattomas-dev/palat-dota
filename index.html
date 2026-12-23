@@ -482,7 +482,7 @@ const TRANSLATIONS = {
     'tip-howto':       'Přetáhni tlačítko na lištu záložek. Na tipsport.sk (nebo .cz) na záložku klikni: načte všechny zápasy Doty se všemi kurzy, otevře tento nástroj a model se spočítá sám. Na Tipsportu se jen čte, nic se nesází ani neklikne.',
     'tip-raw-export':  'Stáhnout uložené kurzy (JSON)',
     'tip-wait':        'Čekám na data ze záložky, kartu Tipsportu nech otevřenou...',
-    'tip-loaded':      'Z {host} načteno zápasů Doty: {n} z {of}, z toho už vsazeno: {b}. Počítám model...',
+    'tip-loaded':      'Z {host} načteno zápasů Doty: {n} z {of}, z toho už vsazeno: {b}.',
     'tip-miss':        'Nenačteno (bez detailu nebo bez kurzu na vítěze): {l}',
     'tip-bet-divider': '★ Na tyto zápasy máš už vsazeno',
     'tip-tickets':     'tiketů: {n}',
@@ -682,7 +682,7 @@ const TRANSLATIONS = {
     'tip-howto':       'Drag the button to your bookmarks bar. On tipsport.sk (or .cz) click the bookmark: it reads every Dota match with all odds, opens this tool and the model runs by itself. It only reads Tipsport, nothing is bet or clicked.',
     'tip-raw-export':  'Download stored odds (JSON)',
     'tip-wait':        'Waiting for the data from the bookmark, keep the Tipsport tab open...',
-    'tip-loaded':      'Loaded Dota matches from {host}: {n} of {of}, already bet on: {b}. Running the model...',
+    'tip-loaded':      'Loaded Dota matches from {host}: {n} of {of}, already bet on: {b}.',
     'tip-miss':        'Not loaded (no detail or no winner odds): {l}',
     'tip-bet-divider': '★ You already have a bet on these matches',
     'tip-tickets':     'tickets: {n}',
@@ -823,6 +823,7 @@ function setLang(lang) {
   document.getElementById('btn-lang-en')?.classList.toggle('active', lang === 'en');
   applyLang();
   renderModelStatus();
+  tipRawInfo();
   // dynamically built content is not covered by the data-i18n sweep
   if (document.getElementById('results').style.display !== 'none' && window._lastResult) renderResults(window._lastResult);
   if (document.getElementById('tab-history').style.display !== 'none') renderHistoryTab();
